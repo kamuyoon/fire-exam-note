@@ -767,8 +767,8 @@ function fmt(s){
 const plain=s=>String(s||'').replace(/\[\/?보기\]|\*\*|__/g,' ').replace(/\s+/g,' ').trim();
 
 /* ================= state ================= */
-const DEF={ink:{},nickname:'',examDate:'',attempts:{},sessions:{},notes:{},qnotes:{},memos:[],marks:{},resolved:{},mt:{},del:{},resetAt:{},resetAll:0,rounds:{},checks:{},qmemos:{},ox:{}};
-const freshState=o=>Object.assign({},DEF,{ink:{},attempts:{},sessions:{},notes:{},qnotes:{},memos:[],marks:{},resolved:{},mt:{},del:{},resetAt:{},rounds:{},checks:{},qmemos:{},ox:{}},o||{});
+const DEF={ink:{},nickname:'',examDate:'',attempts:{},sessions:{},notes:{},qnotes:{},memos:[],marks:{},resolved:{},mt:{},del:{},resetAt:{},resetAll:0,rounds:{},checks:{},qmemos:{},ox:{},oxrun:{}};
+const freshState=o=>Object.assign({},DEF,{ink:{},attempts:{},sessions:{},notes:{},qnotes:{},memos:[],marks:{},resolved:{},mt:{},del:{},resetAt:{},rounds:{},checks:{},qmemos:{},ox:{},oxrun:{}},o||{});
 let S=freshState(LS.get('fx_state',{}));
 const touch=k=>{S.mt[k]=now()};
 function save(){LS.set('fx_state',S);if(SB_URL&&uidOf()){clearTimeout(SYNC.timer);SYNC.timer=setTimeout(syncNow,2500)}}
@@ -800,7 +800,7 @@ function mergeState(a,b){
   [a.sessions,b.sessions].forEach(o=>Object.values(o).forEach(s=>{if(r.del[s.id]||s.updated<RA)return;const c=r.sessions[s.id];if(!c||s.updated>c.updated)r.sessions[s.id]=s}));
   const mm=new Map();[...a.memos,...b.memos].forEach(m=>{if(r.del[m.id]||m.t<RA)return;const c=mm.get(m.id);if(!c||m.t>c.t)mm.set(m.id,m)});
   r.memos=[...mm.values()].sort((x,y)=>y.t-x.t);
-  [['notes','n:'],['qnotes','q:'],['marks','m:'],['resolved','r:'],['checks','k:'],['ink','i:'],['ox','o:']].forEach(([f,p])=>{
+  [['notes','n:'],['qnotes','q:'],['marks','m:'],['resolved','r:'],['checks','k:'],['ink','i:'],['ox','o:'],['oxrun','x:']].forEach(([f,p])=>{
     uniq([...Object.keys(a[f]),...Object.keys(b[f])]).forEach(k=>{
       const ta=a.mt[p+k]||0,tb=b.mt[p+k]||0;if(Math.max(ta,tb)<RA)return;
       const v=ta===tb?(a[f][k]??b[f][k]):(tb>ta?b:a)[f][k];if(v!=null)r[f][k]=v;
@@ -2142,10 +2142,11 @@ PAGES.ox=(sub='',a='')=>{
   return h;
 };
 function oxStart(sub,ch,f){
-  let it=oxPool().filter(x=>(!sub||x.sub===sub)&&(!ch||x.ch===ch));
-  it=oxFilter(it,f);
+  const pool=oxPool().filter(x=>!sub||x.sub===sub),chs=uniq(pool.map(x=>x.ch)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),ci=ch?chs.indexOf(ch):0;
+  let it=ch&&f!=='wrong'?pool.filter(x=>chs.indexOf(x.ch)>=ci).sort((a,b)=>chs.indexOf(a.ch)-chs.indexOf(b.ch)):pool.filter(x=>!ch||x.ch===ch);
+  it=oxFilter(it,f);const keep=ch&&f!=='wrong';
   if(!it.length){appAlert('해당하는 문제가 없습니다');return}
-  OXS={items:shuffle([...it]),i:0,ok:0,n:0,picked:null,back:'#ox/'+sub};oxSave();
+  OXS={items:keep?[...it]:shuffle([...it]),i:0,ok:0,n:0,picked:null,back:'#ox/'+sub};oxSave();
   location.hash='ox/run';
 }
 function oxRun(){
@@ -2156,15 +2157,16 @@ function oxRun(){
   const sw=S2.sw?`<span class="qtimer ${done?'done':''}" id="oxsw">${ic('timer')}<span>${fmtT(done?S2.dt:Math.round((Date.now()-S2.t0)/1000))}</span></span>`:'';
   return top+`<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
   <div class="ox-btns"><button class="ox-b o ${done&&x.a===1?'ans':''} ${done&&p===1&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(1)">O</button><button class="ox-b x ${done&&x.a===0?'ans':''} ${done&&p===0&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(0)">X</button></div>
-  ${done?`<div class="card" style="text-align:center"><b style="font-size:18px;color:${right?'var(--green)':'#d33'}">${right?'정답':'오답'} · 답 ${x.a?'O':'X'}</b>${x.b?`<div class="sox-ex"><div class="muted" style="font-size:13px;margin:12px 0 6px;text-align:left">해설 · 핵심 근거</div>${x.bt?`<div class="exp" style="text-align:left">${fmt(x.bt)}</div>`:''}<details class="sox-orig" style="text-align:left"><summary>근거 원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')">${x.b.map(b=>`<img class="qimg bk" data-src="${esc(b)}" alt="근거">`).join('')}</div></details>${x.code&&codeBp(x.code)&&BS('AL')?`<div class="bs-row">${bsLink('AL',codeBp(x.code)[0],`이 단원 기본서 (${esc(codeName(x.code))})`)}</div>`:''}</div>`:''}<div style="display:flex;gap:8px;margin-top:12px">${x.q?`<button class="pill sm" style="flex:1;justify-content:center" onclick="oxSrc('${x.q}')">원 문제·해설</button>`:''}<button class="btn" id="oxnext" style="flex:1" onclick="oxNext()">다음</button></div></div>`:''}`;
+  ${done?`<div class="card" style="text-align:center"><b style="font-size:18px;color:${right?'var(--green)':'#d33'}">${right?'정답':'오답'} · 답 ${x.a?'O':'X'}</b>${x.b?`<div class="sox-ex"><div class="muted" style="font-size:13px;margin:12px 0 6px;text-align:left">해설 · 핵심 근거</div>${x.bt?`<div class="exp" style="text-align:left">${fmt(x.bt)}</div>`:''}<details class="sox-orig" style="text-align:left"><summary>근거 원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')">${x.b.map(b=>`<img class="qimg bk" data-src="${esc(b)}" alt="근거">`).join('')}</div></details>${x.code&&codeBp(x.code)&&BS('AL')?`<div class="bs-row">${bsLink('AL',codeBp(x.code)[0],`이 단원 기본서 (${esc(codeName(x.code))})`)}</div>`:''}</div>`:''}<div style="display:flex;gap:8px;margin-top:12px">${x.q?`<button class="pill sm" style="flex:1;justify-content:center" onclick="oxSrc('${x.q}')">원 문제·해설</button>`:''}<button class="pill sm" style="flex:none;justify-content:center" onclick="oxRetry()">${ic('undo')} 다시 풀기</button><button class="btn" id="oxnext" style="flex:1" onclick="oxNext()">다음</button></div></div>`:''}`;
 }
 const OXRK='fx_oxrun';
-function oxSave(){const all=LS.get(OXRK,{});if(!OXS||OXS.i>=OXS.items.length)delete all[OXS&&OXS.back];else all[OXS.back]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now()};LS.set(OXRK,all)}
-function oxResumeBtn(back){const r=LS.get(OXRK,{})[back];if(!r||r.i>=r.ks.length)return '';return `<button class="btn full" style="margin-bottom:8px" onclick="oxResume('${back}')">이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button>`}
-function oxResume(back){const r=LS.get(OXRK,{})[back];if(!r)return;const pool=back==='#sox'?soxPool():oxPool();const m=new Map(pool.map(x=>[x.k,x]));const items=r.ks.map(k=>m.get(k)).filter(Boolean);if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
+function oxSave(){if(!OXS)return;const k=OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now()};touch('x:'+k);save()}
+function oxResumeBtn(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r||r.i>=r.ks.length)return '';return `<button class="btn full" style="margin-bottom:8px" onclick="oxResume('${back}')">이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button>`}
+function oxResume(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r)return;const pool=back==='#sox'?soxPool():oxPool();const m=new Map(pool.map(x=>[x.k,x]));const items=r.ks.map(k=>m.get(k)).filter(Boolean);if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
   OXS={items,i:Math.min(r.i,items.length),ok:r.ok,n:r.n,picked:null,back,sw:r.sw,t0:Date.now(),dt:null};location.hash='ox/run'}
-function oxPick(a){const x=OXS.items[OXS.i];if(OXS.picked!=null)return;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
+function oxPick(a){const x=OXS.items[OXS.i];if(OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
 function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}),120)}
+function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxNext(){OXS.i++;OXS.picked=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}oxSave();rerender();scrollTo(0,0)}
 function oxSrc(id){startSession('ox',id,'OX 원문제',[id],{temp:true})}
 
@@ -2189,7 +2191,8 @@ PAGES.sox=()=>{
   return h;
 };
 function soxStart(ch,f,ord){
-  let it=soxPool().filter(x=>!ch||x.ch===ch);
+  const pool=soxPool(),chs=uniq(pool.map(x=>x.ch)),ci=ch?chs.indexOf(ch):0;
+  let it=f==='wrong'?pool.filter(x=>!ch||x.ch===ch):pool.filter(x=>chs.indexOf(x.ch)>=ci);
   it=oxFilter(it,f);
   if(!it.length){appAlert('해당하는 문제가 없습니다');return}
   OXS={items:ord?[...it]:shuffle([...it]),i:0,ok:0,n:0,picked:null,back:'#sox',sw:1,t0:Date.now(),dt:null};oxSave();
@@ -2284,7 +2287,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v48 · 12월 3일';
+const APP_VER='v49 · 12월 3일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
