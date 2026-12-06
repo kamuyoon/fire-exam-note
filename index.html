@@ -264,7 +264,7 @@ body.quiz-mode #app{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* omr */
 .orow{display:flex;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px solid #f0ede6}
 .orow b{width:34px;font-size:16px}
-.sox-b{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}.sox-b img{display:block;width:100%;margin:0}.sox-b.big img{width:760px;max-width:none}.sox-orig{margin-top:10px}.sox-orig summary{font-size:13px;color:var(--mut,#888);cursor:pointer}.ox-btns{display:flex;gap:12px;margin:0 16px 12px}.ox-b{flex:1;height:84px;border-radius:18px;border:2px solid #ddd;background:#fff;font-size:40px;font-weight:800}.ox-b.o{color:#1f7ae0}.ox-b.x{color:#e0412b}.ox-b.ans{background:#eaf6ec;border-color:var(--green)}.ox-b.bad{background:#fdecea;border-color:#e0412b}.ox-b:disabled{opacity:1}
+.sox-b{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}.sox-b img{display:block;width:100%;margin:0}.sox-b.big img{width:760px;max-width:none}.sox-orig{margin-top:10px}.sox-orig summary{font-size:13px;color:var(--mut,#888);cursor:pointer}.ox-b.kb{outline:3px solid var(--fire,#ff6a1a);outline-offset:2px}@media (hover:none){.ox-kbhint{display:none}}.ox-btns{display:flex;gap:12px;margin:0 16px 12px}.ox-b{flex:1;height:84px;border-radius:18px;border:2px solid #ddd;background:#fff;font-size:40px;font-weight:800}.ox-b.o{color:#1f7ae0}.ox-b.x{color:#e0412b}.ox-b.ans{background:#eaf6ec;border-color:var(--green)}.ox-b.bad{background:#fdecea;border-color:#e0412b}.ox-b:disabled{opacity:1}
 .ob{width:40px;height:40px;border-radius:50%;border:1.5px solid #c9c3ba;background:#fff;font-size:15px}
 .ob.on{background:#2b1d1d;color:#fff;border-color:#2b1d1d}
 
@@ -1592,6 +1592,7 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
 document.addEventListener('click',e=>{if(LP.fired&&e.target.closest&&e.target.closest('[data-lp]')){e.preventDefault();e.stopPropagation();LP.fired=false}},true);
 /* ---------- 키보드 (아이패드 블루투스 키보드·PC) ---------- */
 document.addEventListener('keydown',e=>{
+  if(location.hash==='#ox/run'&&OXS&&!document.getElementById('sheet')&&!(e.target.closest&&e.target.closest('input,textarea,select'))&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&oxKbd(e))return;
   if((location.hash===''||location.hash==='#home'||location.hash==='#')&&!document.getElementById('sheet')&&!(e.target.closest&&e.target.closest('input,textarea,select'))&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter'].includes(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){homeKey(e);return}
   if(!['quiz','read','basic','home','unlock'].includes(pageOf(location.hash))&&!document.getElementById('sheet')&&!(e.target.closest&&e.target.closest('input,textarea,select'))&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape'].includes(e.key)){if(pageKey(e))return}
   const rd=location.hash.match(/^#read\/([^/]+)\/(\d+)/);
@@ -2156,7 +2157,7 @@ function oxRun(){
   const x=S2.items[S2.i],p=S2.picked,done=p!=null,right=done&&(p===x.a);
   const sw=S2.sw?`<span class="qtimer ${done?'done':''}" id="oxsw">${ic('timer')}<span>${fmtT(done?S2.dt:Math.round((Date.now()-S2.t0)/1000))}</span></span>`:'';
   return top+`<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
-  <div class="ox-btns"><button class="ox-b o ${done&&x.a===1?'ans':''} ${done&&p===1&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(1)">O</button><button class="ox-b x ${done&&x.a===0?'ans':''} ${done&&p===0&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(0)">X</button></div>
+  <div class="muted ox-kbhint" style="font-size:12px;text-align:center;margin:-4px 0 8px">키보드: ← → 선택 · Enter 확정 · O/X 바로 · 답 후 Enter 다음 · R 다시 풀기 · Esc 목록</div><div class="ox-btns"><button class="ox-b o ${!done&&S2.hl===1?'kb':''} ${done&&x.a===1?'ans':''} ${done&&p===1&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(1)">O</button><button class="ox-b x ${!done&&S2.hl===0?'kb':''} ${done&&x.a===0?'ans':''} ${done&&p===0&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(0)">X</button></div>
   ${done?`<div class="card" style="text-align:center"><b style="font-size:18px;color:${right?'var(--green)':'#d33'}">${right?'정답':'오답'} · 답 ${x.a?'O':'X'}</b>${x.b?`<div class="sox-ex"><div class="muted" style="font-size:13px;margin:12px 0 6px;text-align:left">해설 · 핵심 근거</div>${x.bt?`<div class="exp" style="text-align:left">${fmt(x.bt)}</div>`:''}<details class="sox-orig" style="text-align:left"><summary>근거 원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')">${x.b.map(b=>`<img class="qimg bk" data-src="${esc(b)}" alt="근거">`).join('')}</div></details>${x.code&&codeBp(x.code)&&BS('AL')?`<div class="bs-row">${bsLink('AL',codeBp(x.code)[0],`이 단원 기본서 (${esc(codeName(x.code))})`)}</div>`:''}</div>`:''}<div style="display:flex;gap:8px;margin-top:12px">${x.q?`<button class="pill sm" style="flex:1;justify-content:center" onclick="oxSrc('${x.q}')">원 문제·해설</button>`:''}<button class="pill sm" style="flex:none;justify-content:center" onclick="oxRetry()">${ic('undo')} 다시 풀기</button><button class="btn" id="oxnext" style="flex:1" onclick="oxNext()">다음</button></div></div>`:''}`;
 }
 const OXRK='fx_oxrun';
@@ -2170,8 +2171,25 @@ function oxResume(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r)retur
   OXS={items,i:Math.min(r.i,items.length),ok:r.ok,n:r.n,picked:null,back,sw:r.sw,t0:Date.now(),dt:null};location.hash='ox/run'}
 function oxPick(a){const x=OXS.items[OXS.i];if(OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
 function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}),120)}
-function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
-function oxNext(){OXS.i++;OXS.picked=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}oxSave();rerender();scrollTo(0,0)}
+function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
+function oxKbd(e){
+  const k=e.key,done=OXS.picked!=null;
+  if(k==='Escape'){e.preventDefault();location.hash=OXS.back.slice(1);return true}
+  if(!done){
+    if(k==='o'||k==='O'||k==='1'){e.preventDefault();oxPick(1);return true}
+    if(k==='x'||k==='X'||k==='2'){e.preventDefault();oxPick(0);return true}
+    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)){e.preventDefault();if(e.repeat&&(k==='ArrowUp'||k==='ArrowDown')){scrollBy(0,k==='ArrowDown'?42:-42);return true}
+      OXS.hl=OXS.hl==null?(k==='ArrowRight'||k==='ArrowDown'?0:1):(k==='ArrowLeft'||k==='ArrowUp'?1:0);
+      document.querySelectorAll('.ox-b').forEach(b=>b.classList.toggle('kb',(b.classList.contains('o')?1:0)===OXS.hl));return true}
+    if(k==='Enter'&&OXS.hl!=null){e.preventDefault();oxPick(OXS.hl);return true}
+    return false;
+  }
+  if(k==='Enter'||k==='ArrowRight'){e.preventDefault();oxNext();return true}
+  if(k==='r'||k==='R'||k==='Backspace'){e.preventDefault();oxRetry();return true}
+  if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();scrollBy({top:k==='ArrowDown'?120:-120,behavior:'smooth'});return true}
+  return false;
+}
+function oxNext(){OXS.i++;OXS.picked=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}oxSave();rerender();scrollTo(0,0)}
 function oxSrc(id){startSession('ox',id,'OX 원문제',[id],{temp:true})}
 
 /* ================= 소방 행법 OX ================= */
@@ -2291,7 +2309,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v52 · 12월 6일';
+const APP_VER='v53 · 12월 6일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
