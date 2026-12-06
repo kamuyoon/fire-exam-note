@@ -736,7 +736,7 @@ const pct=(x,d=0)=>{const v=(x*100).toFixed(d);return (d?v.replace(/\.0$/,''):v)
 const uid=()=>Math.random().toString(36).slice(2,10);
 const uniq=a=>[...new Set(a)];
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){const j=JSON.stringify(v);try{localStorage.setItem(k,j);return true}catch(e){try{if(k!=='fx_content'){localStorage.removeItem('fx_content');localStorage.setItem(k,j);return true}}catch(e2){}return false}}};
 /* 텍스트 해설: 제목 · 선지별 해설(정답 초록/나머지 빨강) · 본문(표 지원) · 참고 · 더 알아보기 */
 function exMD(t){
   if(!t)return '';
@@ -850,7 +850,7 @@ async function rest(method,path,body,extra){
   const t=await r.text();return t?JSON.parse(t):null;
 }
 async function syncNow(){
-  if(!SB_URL||!uidOf()||!ME.m||ME.m.status!=='approved'||!CONTENT.loaded)return;
+  if(!SB_URL||!uidOf()||!ME.m||ME.m.status!=='approved')return;
   if(SYNC.busy){SYNC.again=true;return}
   SYNC.busy=true;SYNC.err='';syncStatus();
   try{
@@ -1029,11 +1029,14 @@ function render(keep){
 }
 const rerender=()=>render(true);
 const TOPPAGES=['home','solve','wrong','stats','settings'];
-let NAVSTACK=[location.hash||'#home'],PAGEDIR=0,SAMEPAGE=false,SWIPEDIR=0;
+let NAVSTACK=[location.hash||'#home'],PAGEDIR=0,SAMEPAGE=false,SWIPEDIR=0,NAVREPL=0;
+function navReplace(h){h=h[0]==='#'?h:'#'+h;if(location.hash===h)return;NAVREPL=1;location.replace(h)}
+function backTo(h){h=h[0]==='#'?h:'#'+h;const L=NAVSTACK.length,j=NAVSTACK.lastIndexOf(h,L-2);if(j>=0)history.go(j-(L-1));else navReplace(h)}
 const pageOf=h=>((h||'#home').slice(1).split('/')[0])||'home';
 window.addEventListener('hashchange',()=>{
   const h=location.hash||'#home',prev=NAVSTACK[NAVSTACK.length-1]||'#home',p=pageOf(h),pp=pageOf(prev);
-  if(NAVSTACK.length>1&&NAVSTACK[NAVSTACK.length-2]===h){NAVSTACK.pop();PAGEDIR=-1}
+  if(NAVREPL){NAVREPL=0;NAVSTACK[NAVSTACK.length-1]=h;PAGEDIR=0}
+  else if(NAVSTACK.length>1&&NAVSTACK[NAVSTACK.length-2]===h){NAVSTACK.pop();PAGEDIR=-1}
   else{NAVSTACK.push(h);if(NAVSTACK.length>60)NAVSTACK.shift();PAGEDIR=1}
   if(p!==pp&&TOPPAGES.includes(p)&&TOPPAGES.includes(pp))PAGEDIR=TOPPAGES.indexOf(p)>TOPPAGES.indexOf(pp)?1:-1;
   SAMEPAGE=p===pp;
@@ -1076,10 +1079,10 @@ window.addEventListener('hashchange',()=>{
   v.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')end()});
   v.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true);
 })();
-function goBack(){if(history.length>1)history.back();else location.hash='home'}
+function goBack(){if(NAVSTACK.length>1)history.back();else navReplace('#home')}
 
 /* ================= ui parts ================= */
-const topBar=(title,o={})=>`<div class="topbar">${o.back===false?'':`<button class="back" onclick="${o.backHref?`location.hash='${o.backHref}'`:'goBack()'}" aria-label="뒤로">${ic('back')}</button>`}<h1>${esc(title)}</h1>${o.right?`<div class="right">${o.right}</div>`:''}</div>`;
+const topBar=(title,o={})=>`<div class="topbar">${o.back===false?'':`<button class="back" onclick="${o.backHref?`backTo('${o.backHref}')`:'goBack()'}" aria-label="뒤로">${ic('back')}</button>`}<h1>${esc(title)}</h1>${o.right?`<div class="right">${o.right}</div>`:''}</div>`;
 const hero=(inner,cls='')=>`<header class="hero ${cls}">${inner}</header>`;
 const tabs=(list,cur,href)=>`<div class="tabs">${list.map(([k,l])=>`<a class="tab ${k===cur?'on':''}" href="${href(k)}">${l}</a>`).join('')}</div>`;
 const pills=(list,cur,href)=>`<div class="pills">${list.map(([k,l])=>`<a class="pl ${k===cur?'on':''}" href="${href(k)}">${esc(l)}</a>`).join('')}</div>`;
@@ -1204,7 +1207,7 @@ PAGES.basic=(sub,pg)=>{
     <div class="qbar bsbar"><button class="qb" ${pg<=b.first?'disabled':''} onclick="bsGo('${sub}',${pg-1})">이전 쪽</button><form class="bsjump" onsubmit="event.preventDefault();bsGo('${sub}',this.p.value)"><input name="p" type="number" inputmode="numeric" value="${pg}" min="${b.first}" max="${b.last}"><span>/ ${b.last}</span></form><button class="qb main" ${pg>=b.last?'disabled':''} onclick="bsGo('${sub}',${pg+1})">다음 쪽</button></div>`;
   return h;
 };
-function bsGo(sub,pg){const b=BS(sub);pg=Math.min(b.last,Math.max(b.first,+pg||b.first));location.replace(`#basic/${sub}/${pg}`)}
+function bsGo(sub,pg){const b=BS(sub);pg=Math.min(b.last,Math.max(b.first,+pg||b.first));navReplace(`#basic/${sub}/${pg}`)}
 /* ===== 필기 (애플펜슬) ===== */
 const INKT={pen:{n:'볼펜',w:2.2,a:1},pencil:{n:'연필',w:1.6,a:.8},hl:{n:'형광펜',w:16,a:.32},eraser:{n:'지우개'},hand:{n:'손'}};
 const INKC=['#1f1a17','#e3321d','#1f5fd6','#13a067','#ffd400'];
@@ -1340,7 +1343,7 @@ PAGES.books=(tab='solve')=>{
     const t=tab==='theory'&&!BS(sb)?'solve':tab;
     return `<a class="card bookc" href="#sbook/${sb}/${t}"><div><b>${esc(subjName(sb))} 기출</b><small>${booksOf(sb).map(e=>esc(e.short)).join(' · ')} · ${qs.length}문항${BS(sb)?' · 기본서':''}</small><div class="mbar"><i style="width:${qs.length?lr.n/qs.length*100:0}%"></i></div></div><span class="gbadge ${lr.n?'':'none'}">${lr.n?`${lr.n}/${qs.length}`:'시작'}</span></a>`}).join('');
 };
-PAGES.book=eid=>{const e=EXAM[eid],sb=e&&bookSubOf(e);setTimeout(()=>location.replace(sb?`#sbook/${sb}`:'#books'));return ''};
+PAGES.book=eid=>{const e=EXAM[eid],sb=e&&bookSubOf(e);setTimeout(()=>navReplace(sb?`#sbook/${sb}`:'#books'));return ''};
 PAGES.sbook=(sub,tab='solve')=>{
   if(!BTAB.some(([k])=>k===tab)||(tab==='theory'&&!BS(sub)))tab='solve';
   const s=SUBJ[sub];let h=hero(topBar(`${s?esc(s.name):''} 기출`)+tabs(BTAB.filter(([k])=>k!=='theory'||BS(sub)),tab,t=>`#sbook/${sub}/${t}`),'slim');
@@ -1494,7 +1497,7 @@ AFTER.quiz=sid=>{growAll();bindSwipe(sid);preloadNear(sid);
   if(QV.toExp){QV.toExp=false;setTimeout(()=>{const v=document.querySelector('.qwrap .verdict');if(v)smoothTo(v.getBoundingClientRect().top+scrollY-110)},160)}const hl=document.querySelector('.crow.hl,.cnum .hl');if(hl&&QV.kb)setTimeout(()=>{const r=hl.getBoundingClientRect(),bot=innerHeight-(document.querySelector('.qbar')?.offsetHeight||90)-16,top=90;if(r.bottom>bot)smoothTo(scrollY+r.bottom-bot);else if(r.top<top)smoothTo(scrollY+r.top-top)},0);const c=document.querySelector('.qn.cur');if(c)c.parentNode.scrollLeft=c.offsetLeft-c.parentNode.clientWidth/2+c.clientWidth/2};
 function qbar(s){
   const last=s.idx>=s.ids.length-1;
-  const main=last?(s.done?`<button class="qb main" onclick="location.hash='result/${s.id}'">결과 보기</button>`:`<button class="qb main" onclick="finishPrompt('${s.id}')">${s.mode==='exam'?'제출하기':'풀이 완료'}</button>`):`<button class="qb main" onclick="qmove('${s.id}',1)">다음</button>`;
+  const main=last?(s.done?`<button class="qb main" onclick="navReplace('#result/${s.id}')">결과 보기</button>`:`<button class="qb main" onclick="finishPrompt('${s.id}')">${s.mode==='exam'?'제출하기':'풀이 완료'}</button>`):`<button class="qb main" onclick="qmove('${s.id}',1)">다음</button>`;
   return `<div class="qbar"><button class="qb" ${s.idx?'':'disabled'} onclick="qmove('${s.id}',-1)">이전</button><span class="qcount">${answered(s)} / ${s.ids.length}</span>${main}</div>`;
 }
 /* ---------- 체크(잘 안 외워짐): 회차마다 체크하면 누적 ---------- */
@@ -1523,7 +1526,7 @@ function smoothTo(y){
 let PAGEKB={h:'',i:-1};
 const KBSEL='#view .tabs a,#view a.grow,#view a.card,#view a.cc,#view a.wk,#view a.kw,#view .sbtns button,#view .row-btns a,#view .row-btns button,#view button.btn,#view .pill';
 function pageKey(e){
-  if(e.key==='Escape'){e.preventDefault();history.back();return true}
+  if(e.key==='Escape'){e.preventDefault();goBack();return true}
   const items=[...document.querySelectorAll(KBSEL)].filter(el=>el.offsetParent&&!el.disabled&&!el.closest('.qbar'));
   if(!items.length)return false;
   if(e.repeat&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();window.scrollBy(0,e.key==='ArrowDown'?42:-42);return true}
@@ -1674,9 +1677,9 @@ function finish(sid,force){
       (S.rounds[rk]=S.rounds[rk]||[]).push({t:now(),ok,n:s.ids.length,score:Math.round(ok*100/s.ids.length)});
     }
   }
-  s.done=true;s.temp=false;s.updated=now();save();location.replace('#result/'+sid);
+  s.done=true;s.temp=false;s.updated=now();save();navReplace('#result/'+sid);
 }
-function quitSession(sid){dropSession(sid);save();location.hash='solve'}
+function quitSession(sid){dropSession(sid);save();backTo('#solve')}
 function toggleMark(id){touch('m:'+id);S.marks[id]?delete S.marks[id]:S.marks[id]=1;save();rerender()}
 function toggleResolved(id){touch('r:'+id);S.resolved[id]?delete S.resolved[id]:S.resolved[id]=1;save();rerender()}
 /* ---------- 문제 메모 기록 (제출 후 작성 → 다음에 풀 때 열람) ---------- */
@@ -1819,7 +1822,7 @@ function bindSwipe(sid){
 function unanswered(s){return s.ids.map((id,i)=>s.ans[id]==null?i:-1).filter(i=>i>=0)}
 function finishPrompt(sid){
   const s=S.sessions[sid];if(!s)return;
-  if(s.done){location.hash='result/'+sid;return}
+  if(s.done){navReplace('#result/'+sid);return}
   const left=unanswered(s);
   if(!left.length){finish(sid,true);return}
   closeSheet();
@@ -1992,7 +1995,7 @@ PAGES.wview=(i)=>{
     ${att(q.id).length>1?`<div class="muted" style="font-size:13px;margin-top:12px">풀이 기록 · ${hist}</div>`:''}
     ${qMemos(q.id).length?`<details class="qm-peek" open><summary>${ic('list')} 메모 ${qMemos(q.id).length}개</summary>${memoList(q.id)}</details>`:''}
     </div>
-    <div class="qbar"><button class="qb" ${i<=0?'disabled':''} onclick="location.replace('#wview/${i-1}')">이전 오답</button><button class="qb" onclick="wrongRetry(${i})">다시 풀기</button><button class="qb main" ${i>=it.length-1?'disabled':''} onclick="location.replace('#wview/${i+1}')">다음 오답</button></div>`;
+    <div class="qbar"><button class="qb" ${i<=0?'disabled':''} onclick="navReplace('#wview/${i-1}')">이전 오답</button><button class="qb" onclick="wrongRetry(${i})">다시 풀기</button><button class="qb main" ${i>=it.length-1?'disabled':''} onclick="navReplace('#wview/${i+1}')">다음 오답</button></div>`;
   return h;
 };
 function wrongStart(){const ids=wrongItems().map(q=>q.id);if(ids.length)startSession('wrong','','오답노트 풀기',ids,{short:'오답노트'})}
@@ -2115,7 +2118,7 @@ PAGES.memo=(id)=>{
 AFTER.memo=id=>{if(id){const t=$('.memo-ed');if(t&&!t.value)t.focus()}};
 function newMemo(){const m={id:uid(),t:now(),text:''};S.memos.unshift(m);save();location.hash='memo/'+m.id}
 function setMemo(el){const m=S.memos.find(x=>x.id===el.dataset.a);if(m){m.text=el.value;m.t=now();save()}}
-function delMemo(id){S.del[id]=now();S.memos=S.memos.filter(m=>m.id!==id);save();location.hash='memo'}
+function delMemo(id){S.del[id]=now();S.memos=S.memos.filter(m=>m.id!==id);save();backTo('#memo')}
 
 /* ================= OX ================= */
 let OXP=null,OXPN=-1,OXS=null;
@@ -2174,7 +2177,7 @@ function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.sc
 function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxKbd(e){
   const k=e.key,done=OXS.picked!=null;
-  if(k==='Escape'){e.preventDefault();location.hash=OXS.back.slice(1);return true}
+  if(k==='Escape'){e.preventDefault();backTo(OXS.back);return true}
   if(!done){
     if(k==='o'||k==='O'||k==='1'){e.preventDefault();oxPick(1);return true}
     if(k==='x'||k==='X'||k==='2'){e.preventDefault();oxPick(0);return true}
@@ -2244,7 +2247,7 @@ async function omrGrade(eid,sub){
   qs.forEach(q=>{if(OMR[q.id]){ans[q.id]=OMR[q.id];record(q.id,OMR[q.id],'omr')}});
   const id=uid(),t=`${EXAM[eid].short||examName(eid)} ${subjShort(sub)}`;
   S.sessions[id]={id,kind:'omr',key:eid,title:`${t} 채점`,short:t,ids:qs.map(q=>q.id),idx:0,ans,mode:'exam',done:true,created:now(),updated:now()};
-  OMR={};OMRK='';save();location.hash='result/'+id;
+  OMR={};OMRK='';save();navReplace('#result/'+id);
 }
 
 /* ================= toc ================= */
@@ -2309,7 +2312,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v53 · 12월 6일';
+const APP_VER='v54 · 12월 6일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
