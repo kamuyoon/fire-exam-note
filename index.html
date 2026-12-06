@@ -886,7 +886,7 @@ async function doLogout(force){
   if(!force&&!await appConfirm('기록은 계정에 저장되어 있고, 이 기기의 기록만 지워집니다.',{title:'로그아웃할까요?',ok:'로그아웃'}))return;
   const tk=AUTH.s&&AUTH.s.access_token;
   if(tk)fetch(`${SB_URL}/auth/v1/logout`,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+tk}}).catch(()=>{});
-  AUTH.s=null;SYNC.last=0;['fx_auth','fx_sync_last','fx_state','fx_member','fx_content','fx_data'].forEach(k=>localStorage.removeItem(k));
+  AUTH.s=null;SYNC.last=0;['fx_auth','fx_sync_last','fx_state','fx_member','fx_content','fx_data'].forEach(k=>localStorage.removeItem(k));ccDel();
   ME.m=null;CONTENT.loaded=false;CONTENT.at='';window.EXAM_DATA={subjects:[],exams:[],schedule:[]};buildData();
   Object.keys(IMGMEM).forEach(k=>{URL.revokeObjectURL(IMGMEM[k]);delete IMGMEM[k]});try{caches.delete('fx-img')}catch(e){}
   S=freshState();GATEMODE='login';location.hash='home';render(false);
@@ -2291,7 +2291,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v50 · 12월 3일';
+const APP_VER='v51 · 12월 6일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2349,9 +2349,14 @@ async function loadMember(){
 function applyContent(d,at){
   window.EXAM_DATA=d;CONTENT.loaded=true;CONTENT.at=at||'';buildData();
 }
-function loadCachedContent(){
+// 문제 데이터 캐시: localStorage(5MB 한도)가 아니라 Cache Storage에 저장
+const CCK='./__fx_content.json';
+async function ccGet(){try{if(window.caches){const r=await (await caches.open('fx-content')).match(CCK);if(r)return await r.json()}}catch(e){}const o=LS.get('fx_content',null);if(o)ccSet(o);return o}
+async function ccSet(o){try{if(window.caches){await (await caches.open('fx-content')).put(CCK,new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}}));localStorage.removeItem('fx_content');return}}catch(e){}LS.set('fx_content',o)}
+async function ccDel(){try{if(window.caches)await caches.delete('fx-content')}catch(e){}localStorage.removeItem('fx_content')}
+async function loadCachedContent(){
   if(!ME.m||ME.m.status!=='approved')return;
-  const c=LS.get('fx_content',null);
+  const c=await ccGet();
   if(c&&c.data&&c.uid===uidOf())applyContent(c.data,c.at);
 }
 async function loadContent(){
@@ -2360,8 +2365,9 @@ async function loadContent(){
     const at=head&&head[0]&&head[0].updated_at;
     if(!at){if(!CONTENT.loaded){window.EXAM_DATA={subjects:[],exams:[],schedule:[]};CONTENT.loaded=true;buildData()}return}
     if(CONTENT.loaded&&CONTENT.at===at)return;
-    const rows=await rest('GET','fx_content?select=data,updated_at&id=eq.exam');
-    if(rows&&rows[0]){applyContent(rows[0].data,rows[0].updated_at);LS.set('fx_content',{uid:uidOf(),at:rows[0].updated_at,data:rows[0].data})}
+    let rows=null;
+    for(let k=0;k<3&&!rows;k++){try{rows=await rest('GET','fx_content?select=data,updated_at&id=eq.exam')}catch(e){if(k===2)throw e;await new Promise(r=>setTimeout(r,1500*(k+1)))}}
+    if(rows&&rows[0]){applyContent(rows[0].data,rows[0].updated_at);ccSet({uid:uidOf(),at:rows[0].updated_at,data:rows[0].data})}
   }catch(e){ME.err='문제 데이터를 불러오지 못했습니다'}
 }
 async function loadPendingCount(){
@@ -2370,7 +2376,7 @@ async function loadPendingCount(){
 }
 async function bootAuth(){
   if(!SB_URL||!uidOf()){render(false);return}
-  loadCachedContent();render(false);
+  await loadCachedContent();render(false);
   await loadMember();
   if(ME.m&&ME.m.status==='approved'){
     await loadContent();
