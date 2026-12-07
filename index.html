@@ -2155,14 +2155,27 @@ function oxStart(sub,ch,f){
 }
 function oxRun(){
   if(!OXS)return hero(topBar('OX 문풀',{backHref:'#ox'}),'slim')+'<p class="empty">진행 중인 OX가 없습니다</p>';
-  const S2=OXS,top=hero(topBar(`OX ${Math.min(S2.i+1,S2.items.length)} / ${S2.items.length}`,{backHref:S2.back}),'slim');
+  const S2=OXS,V=S2.view!=null&&S2.view<S2.i?S2.view:null,top=hero(topBar(`OX ${V!=null?V+1:Math.min(S2.i+1,S2.items.length)} / ${S2.items.length}`,{backHref:S2.back}),'slim');
+  if(V!=null){
+    // 이전 문제 보기: 그때 고른 답 그대로(다시 풀기 아님)
+    const x=S2.items[V],rec=S.ox[x.k],p=rec?(rec.ok?x.a:1-x.a):null,right=!!(rec&&rec.ok);
+    return top+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:8px"><span class="muted" style="font-size:13px;flex:1">이전에 푼 문제 보는 중</span><button class="pill sm" onclick="oxBackCur()">지금 문제로</button></div>
+    <div class="card ox-q"><div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
+    <div class="ox-btns"><button class="ox-b o ${x.a===1?'ans':''} ${p===1&&!right?'bad':''}" disabled>O</button><button class="ox-b x ${x.a===0?'ans':''} ${p===0&&!right?'bad':''}" disabled>X</button></div>
+    <div class="card" style="text-align:center"><b style="font-size:18px;color:${rec?(right?'var(--green)':'#d33'):'var(--mut,#888)'}">${rec?(right?'정답':'오답')+` · 내 답 ${p?'O':'X'}`:'기록 없음'} · 답 ${x.a?'O':'X'}</b>${oxExHTML(x)}
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="pill sm" style="flex:1;justify-content:center" ${V<=0?'disabled':''} onclick="oxView(${V-1})">${ic('back')} 이전 문제</button><button class="btn" style="flex:1" onclick="${V+1<S2.i?`oxView(${V+1})`:'oxBackCur()'}">${V+1<S2.i?'다음 문제':'지금 문제로'}</button></div></div>`;
+  }
   if(S2.i>=S2.items.length)return top+`<div class="card" style="text-align:center"><h4>완료</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}</p><button class="btn full" onclick="goBack()">목록으로</button></div>`;
   const x=S2.items[S2.i],p=S2.picked,done=p!=null,right=done&&(p===x.a);
   const sw=S2.sw?`<span class="qtimer ${done?'done':''}" id="oxsw">${ic('timer')}<span>${fmtT(done?S2.dt:Math.round((Date.now()-S2.t0)/1000))}</span></span>`:'';
-  return top+`<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
-  <div class="muted ox-kbhint" style="font-size:12px;text-align:center;margin:-4px 0 8px">키보드: ← → 선택 · Enter 확정 · O/X 바로 · 답 후 Enter 다음 · R 다시 풀기 · Esc 목록</div><div class="ox-btns"><button class="ox-b o ${!done&&S2.hl===1?'kb':''} ${done&&x.a===1?'ans':''} ${done&&p===1&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(1)">O</button><button class="ox-b x ${!done&&S2.hl===0?'kb':''} ${done&&x.a===0?'ans':''} ${done&&p===0&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(0)">X</button></div>
-  ${done?`<div class="card" style="text-align:center"><b style="font-size:18px;color:${right?'var(--green)':'#d33'}">${right?'정답':'오답'} · 답 ${x.a?'O':'X'}</b>${x.b?`<div class="sox-ex"><div class="muted" style="font-size:13px;margin:12px 0 6px;text-align:left">해설 · 핵심 근거</div>${x.bt?`<div class="exp" style="text-align:left">${fmt(x.bt)}</div>`:''}<details class="sox-orig" style="text-align:left"><summary>근거 원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')">${x.b.map(b=>`<img class="qimg bk" data-src="${esc(b)}" alt="근거">`).join('')}</div></details>${x.code&&codeBp(x.code)&&BS('AL')?`<div class="bs-row">${bsLink('AL',codeBp(x.code)[0],`이 단원 기본서 (${esc(codeName(x.code))})`)}</div>`:''}</div>`:''}<div style="display:flex;gap:8px;margin-top:12px">${x.q?`<button class="pill sm" style="flex:1;justify-content:center" onclick="oxSrc('${x.q}')">원 문제·해설</button>`:''}<button class="pill sm" style="flex:none;justify-content:center" onclick="oxRetry()">${ic('undo')} 다시 풀기</button><button class="btn" id="oxnext" style="flex:1" onclick="oxNext()">다음</button></div></div>`:''}`;
+  return top+`${S2.i>0?`<div style="margin:0 0 8px"><button class="pill sm" onclick="oxView(${S2.i-1})">${ic('back')} 이전 문제 보기</button></div>`:''}<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
+  <div class="muted ox-kbhint" style="font-size:12px;text-align:center;margin:-4px 0 8px">키보드: ← → 선택 · Enter 확정 · O/X 바로 · 답 후 Enter 다음 · R 다시 풀기 · B 이전 문제 · Esc 목록</div><div class="ox-btns"><button class="ox-b o ${!done&&S2.hl===1?'kb':''} ${done&&x.a===1?'ans':''} ${done&&p===1&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(1)">O</button><button class="ox-b x ${!done&&S2.hl===0?'kb':''} ${done&&x.a===0?'ans':''} ${done&&p===0&&!right?'bad':''}" ${done?'disabled':''} onclick="oxPick(0)">X</button></div>
+  ${done?`<div class="card" style="text-align:center"><b style="font-size:18px;color:${right?'var(--green)':'#d33'}">${right?'정답':'오답'} · 답 ${x.a?'O':'X'}</b>${oxExHTML(x)}<div style="display:flex;gap:8px;margin-top:12px">${x.q?`<button class="pill sm" style="flex:1;justify-content:center" onclick="oxSrc('${x.q}')">원 문제·해설</button>`:''}<button class="pill sm" style="flex:none;justify-content:center" onclick="oxRetry()">${ic('undo')} 다시 풀기</button><button class="btn" id="oxnext" style="flex:1" onclick="oxNext()">다음</button></div></div>`:''}`;
 }
+const oxExHTML=x=>x.b?`<div class="sox-ex"><div class="muted" style="font-size:13px;margin:12px 0 6px;text-align:left">해설 · 핵심 근거</div>${x.bt?`<div class="exp" style="text-align:left">${fmt(x.bt)}</div>`:''}<details class="sox-orig" style="text-align:left"><summary>근거 원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')">${x.b.map(b=>`<img class="qimg bk" data-src="${esc(b)}" alt="근거">`).join('')}</div></details>${x.code&&codeBp(x.code)&&BS('AL')?`<div class="bs-row">${bsLink('AL',codeBp(x.code)[0],`이 단원 기본서 (${esc(codeName(x.code))})`)}</div>`:''}</div>`:'';
+// 이전 문제 보기(읽기 전용) — 스톱워치는 보는 동안 멈춤
+function oxView(v){if(!OXS)return;if(OXS.view==null&&OXS.sw&&OXS.picked==null)OXS.pausedEl=Date.now()-OXS.t0;OXS.view=Math.max(0,Math.min(v,OXS.i-1));rerender();scrollTo(0,0)}
+function oxBackCur(){if(!OXS)return;OXS.view=null;if(OXS.pausedEl!=null){OXS.t0=Date.now()-OXS.pausedEl;OXS.pausedEl=null}rerender();scrollTo(0,0)}
 const OXRK='fx_oxrun';
 function oxSave(){if(!OXS)return;const k=OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now()};touch('x:'+k);save()}
 function oxResumeBtn(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r||r.i>=r.ks.length)return '';return `<div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn" style="flex:1" onclick="oxResume('${back}')">이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button><button class="pill sm r" style="flex:none" onclick="oxResumeReset('${back}')">${ic('refresh')} 초기화</button></div>`}
@@ -2177,6 +2190,8 @@ function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.sc
 function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxKbd(e){
   const k=e.key,done=OXS.picked!=null;
+  if(OXS.view!=null){e.preventDefault();if(k==='ArrowLeft'||k==='ArrowUp')oxView(OXS.view-1);else if(k==='ArrowRight'||k==='ArrowDown'||k==='Enter'){if(OXS.view+1<OXS.i)oxView(OXS.view+1);else oxBackCur()}else if(k==='Escape')oxBackCur();return true}
+  if(k==='b'||k==='B'||k==='PageUp'){if(OXS.i>0){e.preventDefault();oxView(OXS.i-1);return true}}
   if(k==='Escape'){e.preventDefault();backTo(OXS.back);return true}
   if(!done){
     if(k==='o'||k==='O'||k==='1'){e.preventDefault();oxPick(1);return true}
@@ -2192,7 +2207,7 @@ function oxKbd(e){
   if(k==='ArrowUp'||k==='ArrowDown'){e.preventDefault();scrollBy({top:k==='ArrowDown'?120:-120,behavior:'smooth'});return true}
   return false;
 }
-function oxNext(){OXS.i++;OXS.picked=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}oxSave();rerender();scrollTo(0,0)}
+function oxNext(){OXS.view=null;OXS.i++;OXS.picked=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}oxSave();rerender();scrollTo(0,0)}
 function oxSrc(id){startSession('ox',id,'OX 원문제',[id],{temp:true})}
 
 /* ================= 소방 행법 OX ================= */
@@ -2312,7 +2327,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v54 · 12월 6일';
+const APP_VER='v55 · 12월 7일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
