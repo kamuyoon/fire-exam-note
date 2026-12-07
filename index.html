@@ -979,7 +979,7 @@ function startSession(kind,key,title,ids,opt={}){
   if(opt.shuffle)ids=shuffle([...ids]);
   if(opt.temp)Object.keys(S.sessions).forEach(k=>{if(S.sessions[k].temp)dropSession(k)});
   const id=uid();
-  S.sessions[id]={id,kind,key,title,short:opt.short||title,ids,idx:opt.idx||0,ans:{},mode:opt.exam?'exam':'practice',created:now(),updated:now(),temp:!!opt.temp};
+  S.sessions[id]={id,kind,key,title,short:opt.short||title,ids,idx:opt.idx||0,ans:opt.ans||{},rd:opt.rd||0,mode:opt.exam?'exam':'practice',created:now(),updated:now(),temp:!!opt.temp};
   const done=Object.values(S.sessions).filter(s=>s.done).sort((a,b)=>b.updated-a.updated);
   done.slice(15).forEach(s=>dropSession(s.id));
   save();location.hash='quiz/'+id;
@@ -996,8 +996,15 @@ const liveSessions=()=>Object.values(S.sessions).filter(s=>!s.done&&!s.temp).sor
 function startRound(sub){
   const qs=Q.filter(q=>q.subject===sub);if(!qs.length)return;
   const cur=Math.min(...qs.map(q=>att(q.id).length));
-  startSession('round',sub,`${subjName(sub)} ${cur+1}회독`,qs.filter(q=>att(q.id).length===cur).map(q=>q.id),{short:`${subjShort(sub)} ${cur+1}회독`});
+  const ans={};qs.forEach(q=>{const a=att(q.id)[cur];if(a)ans[q.id]=a.c});
+  const lv=liveSessions().find(s=>s.kind==='round'&&s.key===sub&&s.rd===cur+1&&s.ids.length===qs.length);
+  if(lv){Object.keys(ans).forEach(id=>{if(lv.ans[id]==null)lv.ans[id]=ans[id]});const j=lv.ids.findIndex(id=>lv.ans[id]==null);if(j>=0)lv.idx=j;save();location.hash='quiz/'+lv.id;return}
+  const idx=Math.max(0,qs.findIndex(q=>ans[q.id]==null));
+  startSession('round',sub,`${subjName(sub)} ${cur+1}회독`,qs.map(q=>q.id),{short:`${subjShort(sub)} ${cur+1}회독`,idx,ans,rd:cur+1});
 }
+// k회독 점수: 각 문제의 k번째 풀이 기준
+function roundScore(qs,k){const d=qs.filter(q=>att(q.id).length>=k);if(!d.length)return null;const ok=d.filter(q=>att(q.id)[k-1].ok).length;return{n:d.length,ok,score:Math.round(ok*100/d.length),all:d.length===qs.length}}
+const scDiff=d=>d==null?'':d>0?` <b style="color:var(--green)">+${d}</b>`:d<0?` <b style="color:#d33">${d}</b>`:' <span class="muted">±0</span>';
 
 /* ================= router ================= */
 const PAGES={},AFTER={};
@@ -1883,7 +1890,7 @@ function roundsPage(sub){
   return h+realExams().filter(e=>groupQs('examsub',`${e.id}~${sub}`).length).map(e=>{
     const key=`${e.id}~${sub}`,rs=S.rounds[key]||[],qs=groupQs('examsub',key),lv=live.find(s=>s.kind==='examsub'&&s.key===key);
     const tag=/가답안/.test(e.name)?'<small>가답안</small>':'';
-    return `<div class="rcard"><div class="rc-l"><div class="rc-t"><b>${esc(e.id)}</b><span>${rs.length?`${rs.length}회독 최근 ${rsc(rs[rs.length-1])}점`:'아직 회독 기록 없음'}</span>${tag}</div>
+    return `<div class="rcard"><div class="rc-l"><div class="rc-t"><b>${esc(e.id)}</b><span>${rs.length?`${rs.length}회독 최근 ${rsc(rs[rs.length-1])}점${rs.length>1?scDiff(rsc(rs[rs.length-1])-rsc(rs[rs.length-2])):''}`:'아직 회독 기록 없음'}</span>${tag}</div>
       <div class="stars">${rs.map((r,i)=>starSVG(i+1,rsc(r),r.n?r.ok/r.n:r.score/100)).join('')}${lv?`<span class="rc-live">${rs.length+1}회차 진행중 ${answered(lv)}/${lv.ids.length}</span>`:''}</div></div>
       <div class="rc-r"><div class="rc-btn"><button class="r" data-k="${esc(key)}" onclick="resetRound(this.dataset.k)">초기화</button><button class="g" data-k="${esc(key)}" onclick="playRound(this.dataset.k)">${lv?'이어풀기':'풀기'}</button></div>
       <div class="rc-info">${qs.length}문항${e.cutline!=null?`<br>합격선 ${e.cutline}점`:''}<a href="#group/examsub/${enc(key)}">문항 보기</a></div></div></div>`;
@@ -1942,6 +1949,7 @@ PAGES.result=sid=>{
   let h=hero(topBar(s.title,{backHref:homeHref})+`<div class="score"><b>${score}점</b><span>정답률 ${pct(nOk/s.ids.length)} · ${s.ids.length}문항 중 ${nOk}개 정답${s.el?` · 소요 ${fmtT(s.el)}`:''}${nAns<s.ids.length?` · 미응답 ${s.ids.length-nAns}`:''}${cut!=null?` · 합격선 ${cut}점 ${score>=cut?'통과':'미달'}`:''}</span></div>`,'slim');
   const miss=rows.filter(r=>!r.ok);
   h+=`<div class="card"><h4>틀린 문제 ${miss.length?`<span class="badge">${miss.length}</span>`:''}</h4>${miss.length?`<div class="miss">${miss.map(r=>`<a href="javascript:void 0" class="${r.c==null?'na':''}" onclick="qjump('${sid}',${r.i});location.hash='quiz/${sid}'">${r.q?r.q.no:r.i+1}번${r.c==null?' (안 풂)':''}</a>`).join('')}</div><p class="muted" style="margin:10px 0 0;font-size:13px">번호를 누르면 그 문제와 해설로 바로 이동해요</p>`:'<p class="muted" style="margin:0">모두 맞혔어요!</p>'}</div>`;
+  if(s.kind==='round'&&s.rd){const qs2=Q.filter(q=>q.subject===s.key),a=roundScore(qs2,s.rd),b=s.rd>1?roundScore(qs2,s.rd-1):null;if(a)h+=`<div class="card"><h4>${s.rd}회독 점수</h4><p style="margin:0;font-size:16px"><b style="font-size:22px">${a.score}점</b> <span class="muted">${a.ok}/${a.n}</span>${b?` · ${s.rd-1}회독 ${b.score}점 대비${scDiff(a.score-b.score)}`:''}</p><a class="link" style="font-size:14px" href="#rounds">회독 현황 보기</a></div>`}
   const rk=roundKey(s),rl=rk&&S.rounds[rk];
   if(rl&&rl.length)h+=`<div class="card" style="display:flex;align-items:center;gap:12px"><div class="stars" style="margin:0">${starSVG(rl.length,rsc(rl[rl.length-1]),rl[rl.length-1].n?rl[rl.length-1].ok/rl[rl.length-1].n:1)}</div><div><b>${rl.length}회독 완료</b><br><a class="link" style="font-size:14px" href="#pick/exam/${rk.split('~')[1]}">회차별 기록 보기</a></div></div>`;
   h+=`<div class="card"><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn red" onclick="retryWrong('${sid}')" ${wrong.length?'':'disabled'}>틀린 문제 다시 풀기<small>${wrong.length}문항</small></button><button class="btn" onclick="qjump('${sid}',0);location.hash='quiz/${sid}'">해설 보기<small>처음부터</small></button></div><button class="btn blue full" style="margin-top:8px" onclick="location.hash='${homeHref}'">${homeLabel}</button></div>`;
@@ -2081,7 +2089,8 @@ PAGES.rounds=()=>{
     const qs=Q.filter(q=>q.subject===s.id);if(!qs.length)return '';
     const cnt=qs.map(q=>att(q.id).length),cur=Math.min(...cnt),next=cur+1,mx=Math.max(3,next);
     const bars=Array.from({length:mx},(_,i)=>{const k=i+1,n=cnt.filter(c=>c>=k).length,r=n/qs.length;return `<div class="bl"><span>${k}회독</span><div class="track"><div class="fill ${k<=cur?'green':'blue'} ${r?'':'zero'}" style="width:${r*100}%">${n}/${qs.length}</div></div></div>`}).join('');
-    return `<div class="card"><h4>${esc(s.name)} <span class="muted" style="font-weight:500;font-size:13px">${cur}회독 완료</span></h4>${bars}<button class="btn full" style="margin-top:10px" onclick="startRound('${s.id}')">${next}회독 이어 풀기 (남은 ${cnt.filter(c=>c===cur).length}문항)</button></div>`;
+    const scs=Array.from({length:mx},(_,i)=>roundScore(qs,i+1)).map((r,i,a)=>r&&`<span class="kw">${i+1}회독${r.all?'':' 진행중'} <b>${r.score}점</b> <small class="muted">${r.ok}/${r.n}</small>${i&&a[i-1]?scDiff(r.score-a[i-1].score):''}</span>`).filter(Boolean).join('');
+    return `<div class="card"><h4>${esc(s.name)} <span class="muted" style="font-weight:500;font-size:13px">${cur}회독 완료</span></h4>${bars}${scs?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${scs}</div>`:''}<button class="btn full" style="margin-top:10px" onclick="startRound('${s.id}')">${next}회독 이어 풀기 (남은 ${cnt.filter(c=>c===cur).length}문항)</button></div>`;
   }).join('');
 };
 
@@ -2139,7 +2148,7 @@ PAGES.ox=(sub='',a='')=>{
   const cnt=it=>{const d=it.filter(x=>oxSt(x.k)).length,w=it.filter(x=>oxSt(x.k)&&!oxSt(x.k).ok).length;return{n:it.length,d,w}};
   const c=cnt(pool);
   h+=intro('기출 OX','교재 기출체크 지문을 O/X로 빠르게 풀어봅니다.',`${c.n}문항 · 푼 ${c.d} · 틀린 ${c.w}`)
-    +`<div class="card">${oxResumeBtn('#ox/'+sub)}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="oxStart('${sub}','','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="oxStart('${sub}','','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#ox/${sub}')">${ic('refresh')} 풀이 초기화</button></div></div>`;
+    +`<div class="card">${oxResumeBtn('#ox/'+sub)}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="oxStart('${sub}','','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="oxStart('${sub}','','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#ox/${sub}')">${ic('refresh')} 풀이 초기화</button></div></div>`+oxRoundsCard('#ox/'+sub);
   const chs=uniq(pool.map(x=>x.ch)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   h+=`<div class="subhead">단원별</div>`+chs.map(ch=>{const it=pool.filter(x=>x.ch===ch),cc=cnt(it);
     return `<div class="card ox-ch"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(groupName('chapter',ch))}</b><br><small class="muted">${cc.n}문항 · 푼 ${cc.d}${cc.w?` · 틀린 ${cc.w}`:''}</small></div><button class="pill sm" onclick="oxStart('${sub}','${esc(ch)}','all')">풀기</button>${cc.w?`<button class="pill sm r" onclick="oxStart('${sub}','${esc(ch)}','wrong')">틀린 것</button>`:''}</div></div>`}).join('');
@@ -2150,22 +2159,21 @@ function oxStart(sub,ch,f){
   let it=ch&&f!=='wrong'?pool.filter(x=>chs.indexOf(x.ch)>=ci).sort((a,b)=>chs.indexOf(a.ch)-chs.indexOf(b.ch)):pool.filter(x=>!ch||x.ch===ch);
   it=oxFilter(it,f);const keep=ch&&f!=='wrong';
   if(!it.length){appAlert('해당하는 문제가 없습니다');return}
-  OXS={items:keep?[...it]:shuffle([...it]),i:0,ok:0,n:0,picked:null,back:'#ox/'+sub};oxSave();
-  location.hash='ox/run';
+  oxBegin(keep?[...it]:shuffle([...it]),'#ox/'+sub,f==='wrong'?'wrong':keep?'seq':'rnd',0);
 }
 function oxRun(){
   if(!OXS)return hero(topBar('OX 문풀',{backHref:'#ox'}),'slim')+'<p class="empty">진행 중인 OX가 없습니다</p>';
   const S2=OXS,V=S2.view!=null&&S2.view<S2.i?S2.view:null,top=hero(topBar(`OX ${V!=null?V+1:Math.min(S2.i+1,S2.items.length)} / ${S2.items.length}`,{backHref:S2.back}),'slim');
   if(V!=null){
     // 이전 문제 보기: 그때 고른 답 그대로(다시 풀기 아님)
-    const x=S2.items[V],rec=S.ox[x.k],p=rec?(rec.ok?x.a:1-x.a):null,right=!!(rec&&rec.ok);
+    const x=S2.items[V],a0=S2.ans&&S2.ans[V],rec=a0!=null?{ok:a0===x.a}:S.ox[x.k],p=a0!=null?a0:rec?(rec.ok?x.a:1-x.a):null,right=!!(rec&&rec.ok);
     return top+`<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:8px"><span class="muted" style="font-size:13px;flex:1">이전에 푼 문제 보는 중</span><button class="pill sm" onclick="oxBackCur()">지금 문제로</button></div>
     <div class="card ox-q"><div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
     <div class="ox-btns"><button class="ox-b o ${x.a===1?'ans':''} ${p===1&&!right?'bad':''}" disabled>O</button><button class="ox-b x ${x.a===0?'ans':''} ${p===0&&!right?'bad':''}" disabled>X</button></div>
     <div class="card" style="text-align:center"><b style="font-size:18px;color:${rec?(right?'var(--green)':'#d33'):'var(--mut,#888)'}">${rec?(right?'정답':'오답')+` · 내 답 ${p?'O':'X'}`:'기록 없음'} · 답 ${x.a?'O':'X'}</b>${oxExHTML(x)}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="pill sm" style="flex:1;justify-content:center" ${V<=0?'disabled':''} onclick="oxView(${V-1})">${ic('back')} 이전 문제</button><button class="btn" style="flex:1" onclick="${V+1<S2.i?`oxView(${V+1})`:'oxBackCur()'}">${V+1<S2.i?'다음 문제':'지금 문제로'}</button></div></div>`;
   }
-  if(S2.i>=S2.items.length)return top+`<div class="card" style="text-align:center"><h4>완료</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}</p><button class="btn full" onclick="goBack()">목록으로</button></div>`;
+  if(S2.i>=S2.items.length){const L=oxRoundList(S2.back),me=L.find(r=>r.t===S2.recT);return top+`<div class="card" style="text-align:center"><h4>${me?esc(me.lb)+' 완료':'완료'}</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}${S2.n?` <small style="font-size:18px">${Math.round(S2.ok*100/S2.n)}점</small>`:''}</p>${me&&me.d!=null?`<p style="margin:0 0 10px">직전 회독 대비${scDiff(me.d)}</p>`:''}<div style="display:flex;gap:8px"><button class="pill sm" style="flex:1;justify-content:center" onclick="oxView(${S2.items.length-1})">${ic('back')} 푼 문제 다시 보기</button><button class="btn" style="flex:1" onclick="backTo(OXS.back)">목록으로</button></div></div>`+oxRoundsCard(S2.back)}
   const x=S2.items[S2.i],p=S2.picked,done=p!=null,right=done&&(p===x.a);
   const sw=S2.sw?`<span class="qtimer ${done?'done':''}" id="oxsw">${ic('timer')}<span>${fmtT(done?S2.dt:Math.round((Date.now()-S2.t0)/1000))}</span></span>`:'';
   return top+`${S2.i>0?`<div style="margin:0 0 8px"><button class="pill sm" onclick="oxView(${S2.i-1})">${ic('back')} 이전 문제 보기</button></div>`:''}<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
@@ -2177,17 +2185,27 @@ const oxExHTML=x=>x.b?`<div class="sox-ex"><div class="muted" style="font-size:1
 function oxView(v){if(!OXS)return;if(OXS.view==null&&OXS.sw&&OXS.picked==null)OXS.pausedEl=Date.now()-OXS.t0;OXS.view=Math.max(0,Math.min(v,OXS.i-1));rerender();scrollTo(0,0)}
 function oxBackCur(){if(!OXS)return;OXS.view=null;if(OXS.pausedEl!=null){OXS.t0=Date.now()-OXS.pausedEl;OXS.pausedEl=null}rerender();scrollTo(0,0)}
 const OXRK='fx_oxrun';
-function oxSave(){if(!OXS)return;const k=OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now()};touch('x:'+k);save()}
-function oxResumeBtn(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r||r.i>=r.ks.length)return '';return `<div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn" style="flex:1" onclick="oxResume('${back}')">이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button><button class="pill sm r" style="flex:none" onclick="oxResumeReset('${back}')">${ic('refresh')} 초기화</button></div>`}
-async function oxRecReset(back){const pool=back==='#sox'?soxPool():oxPool().filter(x=>{const sub=back.split('/')[1]||'';return !sub||x.sub===sub});const ks=pool.map(x=>x.k).filter(k=>S.ox[k]);
-  if(!await appConfirm(`이 목록에서 푼 ${ks.length}지문의 O/X 기록과 이어풀기 위치를 지웁니다.`+'\n되돌릴 수 없습니다.',{title:'풀이 초기화',ok:'지우기',danger:true}))return;
-  ks.forEach(k=>{delete S.ox[k];touch('o:'+k)});delete S.oxrun[back];touch('x:'+back);const all=LS.get(OXRK,{});delete all[back];LS.set(OXRK,all);save();rerender()}
+const oxRk=(back,m)=>back+(m&&m!=='seq'?'~'+m:'');
+const OXM={seq:'순서대로',rnd:'랜덤',wrong:'틀린 것'};
+function oxPoolOf(back){return back==='#sox'?soxPool():oxPool().filter(x=>{const sub=back.split('/')[1]||'';return !sub||x.sub===sub})}
+function oxBegin(items,back,mode,sw){OXS={items,i:0,ok:0,n:0,picked:null,back,mode,rk:oxRk(back,mode),ans:[],sw:sw?1:0,t0:Date.now(),dt:null,full:items.length===oxPoolOf(back).length};oxSave();location.hash='ox/run'}
+function oxSave(){if(!OXS)return;const k=OXS.rk||OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now(),m:OXS.mode||'seq',f:OXS.full?1:0,rt:OXS.recT||0,a:OXS.items.map((x,j)=>OXS.ans&&OXS.ans[j]!=null?OXS.ans[j]:'-').join('').replace(/-+$/,'')};touch('x:'+k);save()}
+// 회독 기록: 한 바퀴 끝날 때마다 점수 저장(순서대로·랜덤), 전체 범위면 N회독으로 셈
+function oxRecord(){if(!OXS||OXS.mode==='wrong'||OXS.recT)return;const t=now(),key='ox:'+OXS.rk;(S.rounds[key]=S.rounds[key]||[]).push({t,ok:OXS.ok,n:OXS.n,score:OXS.n?Math.round(OXS.ok*100/OXS.n):0,len:OXS.items.length,full:OXS.full?1:0,m:OXS.mode});OXS.recT=t}
+function oxUnrecord(){if(!OXS||!OXS.recT)return;const key='ox:'+OXS.rk;if(S.rounds[key])S.rounds[key]=S.rounds[key].filter(r=>r.t!==OXS.recT);OXS.recT=0}
+function oxRoundList(back){let c=0,prev=null;return ['seq','rnd'].flatMap(m=>S.rounds['ox:'+oxRk(back,m)]||[]).sort((a,b)=>a.t-b.t).map(r=>{const o={...r};if(r.full){o.lb=`${++c}회독`;o.d=prev==null?null:r.score-prev;prev=r.score}else{o.lb=`부분 ${r.len}지문`;o.d=null}return o})}
+function oxRoundsCard(back){const L=oxRoundList(back);if(!L.length)return '';return `<div class="card"><h4>회독 기록</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(r=>`<span class="kw">${r.lb} <b>${r.score}점</b> <small class="muted">${r.ok}/${r.n} · ${OXM[r.m]||''} · ${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small>${scDiff(r.d)}</span>`).join('')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">전체 지문을 한 바퀴 끝내면 회독 점수가 쌓이고, 직전 회독과 비교해 보여줍니다</p></div>`}
+function oxResumeBtn(back){return ['seq','rnd','wrong'].map(m=>{const rk=oxRk(back,m),r=S.oxrun[rk]||(m==='seq'?LS.get(OXRK,{})[rk]:null);if(!r||r.i>=r.ks.length)return '';return `<div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn" style="flex:1" onclick="oxResume('${rk}')">${r.m?OXM[r.m]+' ':''}이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button><button class="pill sm r" style="flex:none" onclick="oxResumeReset('${rk}')">${ic('refresh')} 초기화</button></div>`}).join('')}
+async function oxRecReset(back){const ks=oxPoolOf(back).map(x=>x.k).filter(k=>S.ox[k]);
+  if(!await appConfirm(`이 목록에서 푼 ${ks.length}지문의 O/X 기록과 이어풀기 위치를 지웁니다.`+'\n회독 점수 기록은 남습니다. 되돌릴 수 없습니다.',{title:'풀이 초기화',ok:'지우기',danger:true}))return;
+  ks.forEach(k=>{delete S.ox[k];touch('o:'+k)});const all=LS.get(OXRK,{});['seq','rnd','wrong'].forEach(m=>{const rk=oxRk(back,m);delete S.oxrun[rk];touch('x:'+rk);delete all[rk]});LS.set(OXRK,all);save();rerender()}
 async function oxResumeReset(back){if(!await appConfirm('이어 풀던 위치를 지웁니다.\nO/X 정답·오답 기록은 그대로 남습니다.',{title:'이어풀기 초기화',ok:'지우기',danger:true}))return;delete S.oxrun[back];touch('x:'+back);const all=LS.get(OXRK,{});delete all[back];LS.set(OXRK,all);save();rerender()}
-function oxResume(back){const r=S.oxrun[back]||LS.get(OXRK,{})[back];if(!r)return;const pool=back==='#sox'?soxPool():oxPool();const m=new Map(pool.map(x=>[x.k,x]));const items=r.ks.map(k=>m.get(k)).filter(Boolean);if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
-  OXS={items,i:Math.min(r.i,items.length),ok:r.ok,n:r.n,picked:null,back,sw:r.sw,t0:Date.now(),dt:null};location.hash='ox/run'}
-function oxPick(a){const x=OXS.items[OXS.i];if(OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
+function oxResume(rk){const r=S.oxrun[rk]||LS.get(OXRK,{})[rk];if(!r)return;const back=rk.split('~')[0],m=new Map(oxPoolOf(back).map(x=>[x.k,x])),A=r.a||'';
+  const items=[],ans=[];let i=0;r.ks.forEach((k,j)=>{const x=m.get(k);if(!x)return;items.push(x);ans.push(A[j]==='1'?1:A[j]==='0'?0:null);if(j<r.i)i++});if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
+  OXS={items,i:Math.min(i,items.length),ok:r.ok,n:r.n,picked:null,back,mode:r.m||'seq',rk,ans,sw:r.sw,t0:Date.now(),dt:null,full:r.f!=null?!!r.f:items.length===m.size,recT:r.rt||0};location.hash='ox/run'}
+function oxPick(a){const x=OXS.items[OXS.i];if(!x||OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;(OXS.ans=OXS.ans||[])[OXS.i]=a;if(OXS.i===OXS.items.length-1)oxRecord();S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
 function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}),120)}
-function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
+function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.ans)OXS.ans[OXS.i]=null;oxUnrecord();if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxKbd(e){
   const k=e.key,done=OXS.picked!=null;
   if(OXS.view!=null){e.preventDefault();if(k==='ArrowLeft'||k==='ArrowUp')oxView(OXS.view-1);else if(k==='ArrowRight'||k==='ArrowDown'||k==='Enter'){if(OXS.view+1<OXS.i)oxView(OXS.view+1);else oxBackCur()}else if(k==='Escape')oxBackCur();return true}
@@ -2224,7 +2242,7 @@ PAGES.sox=()=>{
   const cnt=it=>{const d=it.filter(x=>oxSt(x.k)).length,w=it.filter(x=>oxSt(x.k)&&!oxSt(x.k).ok).length;return{n:it.length,d,w}};
   const c=cnt(pool);
   h+=intro('소방청 빈출 OX','소방 공채·간부·승진 행정법 기출 지문 · 풀고 나면 핵심 근거가 해설로 나옵니다',`${c.n}지문 · 푼 ${c.d} · 틀린 ${c.w}`)
-    +`<div class="card">${oxResumeBtn('#sox')}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="soxStart('','all',1)">순서대로</button><button class="btn" style="flex:1" onclick="soxStart('','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="soxStart('','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#sox')">${ic('refresh')} 풀이 초기화</button></div></div>`;
+    +`<div class="card">${oxResumeBtn('#sox')}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="soxStart('','all',1)">순서대로</button><button class="btn" style="flex:1" onclick="soxStart('','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="soxStart('','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#sox')">${ic('refresh')} 풀이 초기화</button></div></div>`+oxRoundsCard('#sox');
   const chs=uniq(pool.map(x=>x.ch));
   h+=`<div class="subhead">강별</div>`+chs.map(ch=>{const it=pool.filter(x=>x.ch===ch),cc=cnt(it);
     return `<div class="card ox-ch"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(codeName(ch))}</b><br><small class="muted">${cc.n}지문 · 푼 ${cc.d}${cc.w?` · 틀린 ${cc.w}`:''}</small></div><button class="pill sm" onclick="soxStart('${esc(ch)}','all',1)">풀기</button>${cc.w?`<button class="pill sm r" onclick="soxStart('${esc(ch)}','wrong',1)">틀린 것</button>`:''}</div></div>`}).join('');
@@ -2235,8 +2253,7 @@ function soxStart(ch,f,ord){
   let it=f==='wrong'?pool.filter(x=>!ch||x.ch===ch):pool.filter(x=>chs.indexOf(x.ch)>=ci);
   it=oxFilter(it,f);
   if(!it.length){appAlert('해당하는 문제가 없습니다');return}
-  OXS={items:ord?[...it]:shuffle([...it]),i:0,ok:0,n:0,picked:null,back:'#sox',sw:1,t0:Date.now(),dt:null};oxSave();
-  location.hash='ox/run';
+  oxBegin(ord?[...it]:shuffle([...it]),'#sox',f==='wrong'?'wrong':ord?'seq':'rnd',1);
 }
 
 /* ================= OMR ================= */
@@ -2327,7 +2344,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v55 · 12월 7일';
+const APP_VER='v56 · 12월 8일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
