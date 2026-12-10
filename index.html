@@ -585,6 +585,7 @@ html,body{background:#e9e3da}
 .rc-btn .r{background:#f2ece4;color:#6b5f55;border-bottom-left-radius:12px}
 .rc-btn .g{background:var(--grad);box-shadow:0 4px 12px rgba(227,60,20,.25)}
 .rc-info{padding:0;text-align:left;font-size:13.5px;line-height:1.5;display:flex;flex-direction:column}
+.rc-t span b{font:inherit;font-weight:700}.starb.kb{outline:2px solid var(--ember);outline-offset:2px;border-radius:12px}.starb{border:0;background:none;padding:0;line-height:0;cursor:pointer}.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{cursor:pointer;color:var(--ink);font-family:inherit}.rchip small{margin-left:6px;color:var(--sub)}.rchip.on{border-color:#2b1d1d;background:#efece5}
 .rc-info a{margin:0;color:var(--ember)}
 .rc-live{background:#fff3ea;color:var(--ember)}
 .stars svg{width:60px;height:66px}
@@ -794,7 +795,7 @@ function mergeState(a,b){
   });
   uniq([...Object.keys(a.rounds),...Object.keys(b.rounds)]).forEach(k=>{
     const cut=Math.max(RA,r.resetAt['rd:'+k]||0),m=new Map();
-    [...(a.rounds[k]||[]),...(b.rounds[k]||[])].forEach(x=>{if(x.t>cut)m.set(x.t,x)});
+    [...(a.rounds[k]||[]),...(b.rounds[k]||[])].forEach(x=>{const c=m.get(x.t);if(x.t>cut&&!(c&&c.a&&!x.a))m.set(x.t,x)});
     const arr=[...m.values()].sort((x,y)=>x.t-y.t);if(arr.length)r.rounds[k]=arr;
   });
   [a.sessions,b.sessions].forEach(o=>Object.values(o).forEach(s=>{if(r.del[s.id]||s.updated<RA)return;const c=r.sessions[s.id];if(!c||s.updated>c.updated)r.sessions[s.id]=s}));
@@ -980,6 +981,7 @@ function startSession(kind,key,title,ids,opt={}){
   if(opt.temp)Object.keys(S.sessions).forEach(k=>{if(S.sessions[k].temp)dropSession(k)});
   const id=uid();
   S.sessions[id]={id,kind,key,title,short:opt.short||title,ids,idx:opt.idx||0,ans:opt.ans||{},rd:opt.rd||0,mode:opt.exam?'exam':'practice',created:now(),updated:now(),temp:!!opt.temp};
+  roundBackfill();
   const done=Object.values(S.sessions).filter(s=>s.done).sort((a,b)=>b.updated-a.updated);
   done.slice(15).forEach(s=>dropSession(s.id));
   save();location.hash='quiz/'+id;
@@ -1531,7 +1533,7 @@ function smoothTo(y){
 }
 /* 일반 화면 키보드 이동: ↑↓(←→) 항목 이동, Enter 열기, Esc 뒤로, ↑↓ 길게 = 스크롤 */
 let PAGEKB={h:'',i:-1};
-const KBSEL='#view .tabs a,#view a.grow,#view a.card,#view a.cc,#view a.wk,#view a.kw,#view .sbtns button,#view .row-btns a,#view .row-btns button,#view button.btn,#view .pill';
+const KBSEL='#view .tabs a,#view a.grow,#view a.card,#view a.cc,#view a.wk,#view a.kw,#view .sbtns button,#view .row-btns a,#view .row-btns button,#view button.btn,#view .pill,#view .starb,#view .rchip,#view .rc-btn button';
 function pageKey(e){
   if(e.key==='Escape'){e.preventDefault();goBack();return true}
   const items=[...document.querySelectorAll(KBSEL)].filter(el=>el.offsetParent&&!el.disabled&&!el.closest('.qbar'));
@@ -1681,11 +1683,40 @@ function finish(sid,force){
     const rk=roundKey(s);
     if(rk&&s.ids.length===groupQs('examsub',rk).length){
       const ok=s.ids.filter(id=>QI[id]&&s.ans[id]!=null&&answers(QI[id]).includes(+s.ans[id])).length;
-      (S.rounds[rk]=S.rounds[rk]||[]).push({t:now(),ok,n:s.ids.length,score:Math.round(ok*100/s.ids.length)});
+      const t=now();(S.rounds[rk]=S.rounds[rk]||[]).push({t,ok,n:s.ids.length,score:Math.round(ok*100/s.ids.length),el:s.el||0,a:{...s.ans}});s.rt=t;
     }
   }
   s.done=true;s.temp=false;s.updated=now();save();navReplace('#result/'+sid);
 }
+/* ---------- 회독별 풀이 분석 다시 보기 ---------- */
+// 회독 기록 하나 → 그때 고른 답. 새 기록은 r.a, 예전 기록은 남아 있는 풀이 세션이나 문제별 풀이 기록에서 되살림
+function roundSess(key,r,prev){
+  const L=Object.values(S.sessions).filter(s=>s.done&&!s.rv&&s.kind==='examsub'&&s.key===key);
+  return L.find(s=>s.rt===r.t)||L.find(s=>!s.rt&&s.created<=r.t&&s.created>prev&&s.updated>=r.t-5000)||null;
+}
+function roundAns(key,i){
+  const L=S.rounds[key]||[],r=L[i];if(!r)return null;
+  if(r.a)return{a:r.a,el:r.el||0};
+  const prev=i?L[i-1].t:0,s=roundSess(key,r,prev);
+  if(s)return{a:{...s.ans},el:s.el||0};
+  const a={};groupQs('examsub',key).forEach(q=>{const h=att(q.id).filter(x=>x.src==='examsub'&&x.t>prev&&x.t<=r.t);if(h.length)a[q.id]=h[h.length-1].c});
+  return Object.keys(a).length?{a,el:0,old:1}:null;
+}
+function roundBackfill(){Object.entries(S.rounds).forEach(([key,L])=>{if(key.startsWith('ox:'))return;L.forEach((r,i)=>{if(r.a)return;const s=roundSess(key,r,i?L[i-1].t:0);if(s){r.a={...s.ans};r.el=s.el||0}})})}
+function openRound(key,t,rep){
+  const L=S.rounds[key]||[],i=L.findIndex(r=>r.t===+t);if(i<0)return;
+  const from=rep?(S.sessions[location.hash.split('/')[1]]||{}).from:location.hash;
+  const R=roundAns(key,i);if(!R){appAlert('이 회독은 문제별 풀이 기록이 남아 있지 않아 분석을 볼 수 없습니다');return}
+  let s=roundSess(key,L[i],i?L[i-1].t:0);
+  if(!s){
+    Object.values(S.sessions).filter(x=>x.rv).forEach(x=>dropSession(x.id));
+    const [e,sb]=key.split('~'),id=uid(),n=`${e} ${subjShort(sb)}`;
+    s=S.sessions[id]={id,kind:'examsub',key,title:`${e} ${subjName(sb)} 풀이`,short:n,ids:groupQs('examsub',key).map(q=>q.id),idx:0,ans:{...R.a},mode:'practice',created:L[i].t,updated:now(),el:R.el,done:true,rv:1,old:R.old||0};
+  }
+  s.rt=L[i].t;s.from=from||'';save();
+  if(rep)navReplace('#result/'+s.id);else location.hash='result/'+s.id;
+}
+const roundChips=(key,cur,rep)=>(S.rounds[key]||[]).map((r,i)=>`<button class="kw rchip ${r.t===cur?'on':''}" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t},${rep?1:0})">${i+1}회독 <b>${rsc(r)}점</b><small>${r.el?fmtT(r.el)+' · ':''}${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button>`).join('');
 function quitSession(sid){dropSession(sid);save();backTo('#solve')}
 function toggleMark(id){touch('m:'+id);S.marks[id]?delete S.marks[id]:S.marks[id]=1;save();rerender()}
 function toggleResolved(id){touch('r:'+id);S.resolved[id]?delete S.resolved[id]:S.resolved[id]=1;save();rerender()}
@@ -1891,9 +1922,9 @@ function roundsPage(sub){
     const key=`${e.id}~${sub}`,rs=S.rounds[key]||[],qs=groupQs('examsub',key),lv=live.find(s=>s.kind==='examsub'&&s.key===key);
     const tag=/가답안/.test(e.name)?'<small>가답안</small>':'';
     return `<div class="rcard"><div class="rc-l"><div class="rc-t"><b>${esc(e.id)}</b><span>${rs.length?`${rs.length}회독 최근 ${rsc(rs[rs.length-1])}점${rs.length>1?scDiff(rsc(rs[rs.length-1])-rsc(rs[rs.length-2])):''}`:'아직 회독 기록 없음'}</span>${tag}</div>
-      <div class="stars">${rs.map((r,i)=>starSVG(i+1,rsc(r),r.n?r.ok/r.n:r.score/100)).join('')}${lv?`<span class="rc-live">${rs.length+1}회차 진행중 ${answered(lv)}/${lv.ids.length}</span>`:''}</div></div>
+      <div class="stars">${rs.map((r,i)=>`<button class="starb" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t})" title="${i+1}회독 분석 보기">${starSVG(i+1,rsc(r),r.n?r.ok/r.n:r.score/100)}</button>`).join('')}${lv?`<span class="rc-live">${rs.length+1}회차 진행중 ${answered(lv)}/${lv.ids.length}</span>`:''}</div></div>
       <div class="rc-r"><div class="rc-btn"><button class="r" data-k="${esc(key)}" onclick="resetRound(this.dataset.k)">초기화</button><button class="g" data-k="${esc(key)}" onclick="playRound(this.dataset.k)">${lv?'이어풀기':'풀기'}</button></div>
-      <div class="rc-info">${qs.length}문항${e.cutline!=null?`<br>합격선 ${e.cutline}점`:''}<a href="#group/examsub/${enc(key)}">문항 보기</a></div></div></div>`;
+      <div class="rc-info">${qs.length}문항${e.cutline!=null?`<br>합격선 ${e.cutline}점`:''}${rs.length?`<a href="javascript:void 0" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${rs[rs.length-1].t})">풀이 분석</a>`:''}<a href="#group/examsub/${enc(key)}">문항 보기</a></div></div></div>`;
   }).join('');
 }
 function playRound(key){
@@ -1942,16 +1973,16 @@ PAGES.result=sid=>{
   const cut=oneSub?EXAM[qs[0].exam]?.cutline:null,score=s.ids.length?Math.round(nOk*100/s.ids.length):0;
   const ch={};rows.filter(r=>r.q&&r.c!=null).forEach(r=>qChapters(r.q).forEach(k=>{ch[k]=ch[k]||{n:0,w:0};ch[k].n++;if(!r.ok)ch[k].w++}));
   const weak=Object.entries(ch).filter(([,v])=>v.w).sort((a,b)=>b[1].w-a[1].w||b[1].w/b[1].n-a[1].w/a[1].n);
-  const [homeHref,homeLabel]=sessionHome(s),isWrong=s.kind==='wrong';
+  const [homeHref,homeLabel]=sessionHome(s),isWrong=s.kind==='wrong',backHref=s.from||homeHref;
+  const rk=roundKey(s),rl=rk&&S.rounds[rk],rn=rl&&s.rt?rl.findIndex(r=>r.t===s.rt)+1:0;
   if(isWrong)return hero(topBar(s.title,{backHref:homeHref})+`<div class="score"><b>${nOk} / ${s.ids.length}</b><span>맞힌 문제${nAns<s.ids.length?` · 안 푼 문제 ${s.ids.length-nAns}`:''}</span></div>`,'slim')
     +`<div class="card"><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn red" onclick="retryWrong('${sid}')" ${wrong.length?'':'disabled'}>틀린 문제 다시 풀기<small>${wrong.length}문항</small></button><button class="btn" onclick="qjump('${sid}',0);location.hash='quiz/${sid}'">해설 보기<small>처음부터</small></button></div><button class="btn blue full" style="margin-top:8px" onclick="location.hash='${homeHref}'">${homeLabel}</button></div>`
     +`<div class="card"><h4>문항별 결과</h4><div class="rnums">${rows.map(r=>`<a class="${r.c==null?'na':r.ok?'ok':'no'}" href="javascript:void 0" onclick="qjump('${sid}',${r.i});location.hash='quiz/${sid}'">${r.q?r.q.no:r.i+1}${r.c==null?'':r.ok?' O':' X'}</a>`).join('')}</div></div>`;
-  let h=hero(topBar(s.title,{backHref:homeHref})+`<div class="score"><b>${score}점</b><span>정답률 ${pct(nOk/s.ids.length)} · ${s.ids.length}문항 중 ${nOk}개 정답${s.el?` · 소요 ${fmtT(s.el)}`:''}${nAns<s.ids.length?` · 미응답 ${s.ids.length-nAns}`:''}${cut!=null?` · 합격선 ${cut}점 ${score>=cut?'통과':'미달'}`:''}</span></div>`,'slim');
+  let h=hero(topBar(rn?`${s.short||s.title} ${rn}회독`:s.title,{backHref})+`<div class="score"><b>${score}점</b><span>정답률 ${pct(nOk/s.ids.length)} · ${s.ids.length}문항 중 ${nOk}개 정답${s.el?` · 소요 ${fmtT(s.el)}`:''}${nAns<s.ids.length?` · 미응답 ${s.ids.length-nAns}`:''}${cut!=null?` · 합격선 ${cut}점 ${score>=cut?'통과':'미달'}`:''}</span></div>`,'slim');
   const miss=rows.filter(r=>!r.ok);
   h+=`<div class="card"><h4>틀린 문제 ${miss.length?`<span class="badge">${miss.length}</span>`:''}</h4>${miss.length?`<div class="miss">${miss.map(r=>`<a href="javascript:void 0" class="${r.c==null?'na':''}" onclick="qjump('${sid}',${r.i});location.hash='quiz/${sid}'">${r.q?r.q.no:r.i+1}번${r.c==null?' (안 풂)':''}</a>`).join('')}</div><p class="muted" style="margin:10px 0 0;font-size:13px">번호를 누르면 그 문제와 해설로 바로 이동해요</p>`:'<p class="muted" style="margin:0">모두 맞혔어요!</p>'}</div>`;
   if(s.kind==='round'&&s.rd){const qs2=Q.filter(q=>q.subject===s.key),a=roundScore(qs2,s.rd),b=s.rd>1?roundScore(qs2,s.rd-1):null;if(a)h+=`<div class="card"><h4>${s.rd}회독 점수</h4><p style="margin:0;font-size:16px"><b style="font-size:22px">${a.score}점</b> <span class="muted">${a.ok}/${a.n}</span>${b?` · ${s.rd-1}회독 ${b.score}점 대비${scDiff(a.score-b.score)}`:''}</p><a class="link" style="font-size:14px" href="#rounds">회독 현황 보기</a></div>`}
-  const rk=roundKey(s),rl=rk&&S.rounds[rk];
-  if(rl&&rl.length)h+=`<div class="card" style="display:flex;align-items:center;gap:12px"><div class="stars" style="margin:0">${starSVG(rl.length,rsc(rl[rl.length-1]),rl[rl.length-1].n?rl[rl.length-1].ok/rl[rl.length-1].n:1)}</div><div><b>${rl.length}회독 완료</b><br><a class="link" style="font-size:14px" href="#pick/exam/${rk.split('~')[1]}">회차별 기록 보기</a></div></div>`;
+  if(rl&&rl.length)h+=`<div class="card"><h4>${rn?`${rn}회독 분석`:'회독 기록'}${rn>1?` <span style="font-weight:500;font-size:13px">직전 대비${scDiff(rsc(rl[rn-1])-rsc(rl[rn-2]))}</span>`:''}</h4><div class="rchips">${roundChips(rk,s.rt,1)}</div>${s.old?'<p class="muted" style="font-size:12px;margin:8px 0 0">예전 회독이라 소요 시간은 남아 있지 않습니다</p>':''}</div>`;
   h+=`<div class="card"><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn red" onclick="retryWrong('${sid}')" ${wrong.length?'':'disabled'}>틀린 문제 다시 풀기<small>${wrong.length}문항</small></button><button class="btn" onclick="qjump('${sid}',0);location.hash='quiz/${sid}'">해설 보기<small>처음부터</small></button></div><button class="btn blue full" style="margin-top:8px" onclick="location.hash='${homeHref}'">${homeLabel}</button></div>`;
   if(oneSub&&AREAS[qs[0].subject]){const fr=focusRows(qs[0].subject,s.ans);h+=focusTop(fr,'이번 풀이 기준 집중할 영역')}
   if(weak.length)h+=`<div class="card"><h4>이번 풀이에서 틀린 단원</h4>${weak.map(([k,v])=>`<a class="wk" href="#group/chapter/${enc(k)}"><span>${esc(groupName('code',k))}</span><span><b>${v.w}</b> / ${v.n}문항</span></a>`).join('')}</div>`;
@@ -2061,7 +2092,7 @@ PAGES.stats=(tab='focus',sub='')=>{
       +(rows.length?rows.map(({e,sb,key,rs,lr,n})=>{const last=rs[rs.length-1],sc=last?rsc(last):Math.round(lr.ok*100/n),ok=last?last.ok:lr.ok,tot=last?last.n:n;
         return `<div class="wrow"><div class="wname">${esc(e.short||e.id)}<small>${esc(subjName(sb.id))}</small></div><div><div class="whead"><b style="font-size:20px">${sc}점</b> · ${tot}문제 중 ${ok}개 정답${rs.length?` · ${rs.length}회독`:' · 회독 기록 없음'}<a href="#pick/exam/${sb.id}">회차 보기</a></div>
         <div class="bl"><span>점수</span><div class="track"><div class="fill ${sc>=60?'green':'red'}" style="width:${sc}%">${sc}점</div></div></div>
-        ${rs.length>1?`<div class="bl"><span>회독별</span><div style="font-size:14px">${rs.map((r,i)=>`${i+1}회 <b>${rsc(r)}</b>`).join(' · ')}</div></div>`:''}</div></div>`}).join(''):'<p class="empty">아직 푼 회차가 없습니다</p>');
+        ${rs.length?`<div class="rchips" style="margin-top:8px">${roundChips(key)}</div>`:''}</div></div>`}).join(''):'<p class="empty">아직 푼 회차가 없습니다</p>');
   }
   if(tab==='subject'){
     h+=intro('과목별 성적','과목별 정답률과 진도율을 비교해<br>어느 과목에 시간을 더 써야 할지 판단하세요.','*진도율 = 한 번 이상 푼 문항 / 전체 문항')
@@ -2344,7 +2375,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v56 · 12월 8일';
+const APP_VER='v57 · 12월 10일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
