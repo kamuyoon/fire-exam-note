@@ -585,6 +585,7 @@ html,body{background:#e9e3da}
 .rc-btn .r{background:#f2ece4;color:#6b5f55;border-bottom-left-radius:12px}
 .rc-btn .g{background:var(--grad);box-shadow:0 4px 12px rgba(227,60,20,.25)}
 .rc-info{padding:0;text-align:left;font-size:13.5px;line-height:1.5;display:flex;flex-direction:column}
+.rc-x{padding:0 16px 16px}.rc-x .btn{width:100%}.exsub{margin:18px 0 0}.exsub p{margin:0 0 10px}
 .rc-t span b{font:inherit;font-weight:700}.starb.kb{outline:2px solid var(--ember);outline-offset:2px;border-radius:12px}.starb{border:0;background:none;padding:0;line-height:0;cursor:pointer}.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{cursor:pointer;color:var(--ink);font-family:inherit}.rchip small{margin-left:6px;color:var(--sub)}.rchip.on{border-color:#2b1d1d;background:#efece5}
 .rc-info a{margin:0;color:var(--ember)}
 .rc-live{background:#fff3ea;color:var(--ember)}
@@ -1464,7 +1465,7 @@ PAGES.quiz=sid=>{
   let h=hero(topBar(s.title,{right}),'slim')+`<div class="qstrip">${nums}</div>
     <div id="qmenu" class="qmenu" hidden>${s.done?'':`<button onclick="$('#qmenu').hidden=true;finishPrompt('${sid}')">지금 ${s.mode==='exam'?'제출':'종료'}하고 결과 보기</button>`}<button onclick="quitSession('${sid}')">진행중 목록에서 삭제</button></div>`;
   if(!q)return h+'<p class="empty">문제 데이터를 찾을 수 없습니다</p>'+qbar(s);
-  const chosen=s.ans[id],reveal=chosen!=null&&graded,ans=answers(q),st=qstat(id);
+  const live=s.mode==='exam'&&!s.done,chosen=s.ans[id],reveal=chosen!=null&&graded,ans=answers(q),st=qstat(id);
   const strike=(s.strike&&s.strike[id])||[];
   const sc=sessChk(s,id,false),gc=S.checks[id]||{q:0,c:{}};
   const cls=n=>{let c=strike.includes(n)?' struck':'';if(QV.hl===n)c+=' hl';if(reveal){if(ans.includes(n))c+=' correct';else if(+chosen===n)c+=' wrong'}else if(+chosen===n)c+=' sel';return c};
@@ -1474,12 +1475,12 @@ PAGES.quiz=sid=>{
     :q.choices.map((c,i)=>`<div class="crow-wrap"><button class="crow${cls(i+1)}" onclick="choose('${sid}',${i+1})"><span class="cmark">${reveal&&ans.includes(i+1)?ic('ok'):reveal&&+chosen===i+1?ic('no'):''}</span><span class="cn">${NUM[i]}</span><span class="ct">${fmt(c)}</span></button>${ckBtn(sid,i+1,sc,gc)}</div>`).join('');
   const imgs=q.img?[].concat(q.img).map(x=>`<img class="qimg${q.qi?' bk':''}" data-src="${esc(x)}" alt="">`).join(''):'';
   const chap=qChapters(q)[0],sec=qSections(q)[0];
-  h+=`<div class="qwrap"><div class="qhead">${timerChip(s)}<div class="qsrc">${EXAM[q.exam]?.book?`${esc(EXAM[q.exam]?.short||examName(q.exam))} · ${esc(q.lbl||'PART '+q.part)} · ${q.no}번${q.src?` · ${esc(q.src)}`:''}`:`${esc(examName(q.exam))} · ${esc(subjName(q.subject))} ${q.no}번`}${q.bp?` · 기본서 P.${q.bp}`:''}</div><div class="qtools"><button class="qt ck ${gc.q?'on':''}" onclick="addQCheck('${sid}',1)" data-lp="addQCheck('${sid}',-1)" aria-label="이 문제 체크 (꾹 누르면 빼기)" title="이 문제 체크 +1 (Ctrl+Enter) · 꾹 누르면 -1">${ic('ok')}${gc.q?`<i class="cnt">${gc.q}</i>`:''}</button><button class="qt ${QV.strike?'on':''}" onclick="QV.strike=!QV.strike;rerender()" aria-label="보기 지우개" title="보기 지우개">${ic('eraser')}</button><button class="qt" onclick="clearStrike('${sid}')" aria-label="지운 보기 되돌리기" title="지운 보기 되돌리기">${ic('undo')}</button><button class="qt ${QV.hint?'on':''}" onclick="QV.hint=!QV.hint;rerender()" aria-label="힌트" title="힌트">${ic('bulb')}</button></div></div>
+  h+=`<div class="qwrap"><div class="qhead">${timerChip(s)}<div class="qsrc">${EXAM[q.exam]?.book?`${esc(EXAM[q.exam]?.short||examName(q.exam))} · ${esc(q.lbl||'PART '+q.part)} · ${q.no}번${q.src?` · ${esc(q.src)}`:''}`:`${esc(examName(q.exam))} · ${esc(subjName(q.subject))} ${q.no}번`}${q.bp?` · 기본서 P.${q.bp}`:''}</div><div class="qtools"><button class="qt ck ${gc.q?'on':''}" onclick="addQCheck('${sid}',1)" data-lp="addQCheck('${sid}',-1)" aria-label="이 문제 체크 (꾹 누르면 빼기)" title="이 문제 체크 +1 (Ctrl+Enter) · 꾹 누르면 -1">${ic('ok')}${gc.q?`<i class="cnt">${gc.q}</i>`:''}</button><button class="qt ${QV.strike?'on':''}" onclick="QV.strike=!QV.strike;rerender()" aria-label="보기 지우개" title="보기 지우개">${ic('eraser')}</button><button class="qt" onclick="clearStrike('${sid}')" aria-label="지운 보기 되돌리기" title="지운 보기 되돌리기">${ic('undo')}</button>${live?'':`<button class="qt ${QV.hint?'on':''}" onclick="QV.hint=!QV.hint;rerender()" aria-label="힌트" title="힌트">${ic('bulb')}</button>`}</div></div>
     ${q.qi?'':`<h2 class="qtitle"><b>${q.no}</b>${fmt(q.q)}</h2>`}${imgs}
     ${QV.strike?'<p class="qinfo" style="margin:10px 0 0;color:var(--ember)">지우개 모드: 지울 보기를 누르세요</p>':''}
-    ${QV.hint&&!reveal?`<div class="hintbox">${unitHTML(chap,sec)||'<span class="muted">분류 정보 없음</span>'}${tagsHTML(q)}</div>`:''}
+    ${QV.hint&&!reveal&&!live?`<div class="hintbox">${unitHTML(chap,sec)||'<span class="muted">분류 정보 없음</span>'}${tagsHTML(q)}</div>`:''}
     <div class="choices">${choices}</div>
-    ${!reveal&&qMemos(id).length?`<details class="qm-peek"><summary>${ic('list')} 지난 메모 ${qMemos(id).length}개 보기</summary>${memoList(id)}</details>`:''}`;
+    ${!reveal&&!live&&qMemos(id).length?`<details class="qm-peek"><summary>${ic('list')} 지난 메모 ${qMemos(id).length}개 보기</summary>${memoList(id)}</details>`:''}`;
   if(reveal){
     const ok=ans.includes(+chosen);
     const simple=LS.get(LSK.simple,false);
@@ -1494,7 +1495,7 @@ PAGES.quiz=sid=>{
     h+=`<div class="qinfo">이 문제 누적 풀이 ${st.n}회 · 정답 ${st.ok} · 오답 ${st.wrong}</div>
     ${memoBlock(sid,id)}
     ${st.wrong?`<div style="margin-top:10px"><button class="pill sm ${S.resolved[id]?'':'gr'}" data-a="${esc(id)}" onclick="toggleResolved(this.dataset.a)">${S.resolved[id]?'오답노트에 다시 넣기':'오답노트에서 제외'}</button></div>`:''}`;
-  }else if(s.mode==='exam'&&!s.done)h+=`<p class="qinfo">실전 모드: 마지막 문항에서 제출하면 한 번에 채점됩니다</p>`;
+  }else if(live)h+=`<div class="exsub"><p class="qinfo">제출하기 전에는 정답이 나오지 않고, 답은 언제든 바꿀 수 있습니다</p><button class="btn full ${answered(s)<s.ids.length?'blue':''}" onclick="finishPrompt('${sid}')">답안 제출하기<small>${answered(s)} / ${s.ids.length} 작성</small></button></div>`;
   return h+`</div>`+qbar(s);
 };
 function unitHTML(chap,sec){
@@ -1683,7 +1684,7 @@ function finish(sid,force){
     const rk=roundKey(s);
     if(rk&&s.ids.length===groupQs('examsub',rk).length){
       const ok=s.ids.filter(id=>QI[id]&&s.ans[id]!=null&&answers(QI[id]).includes(+s.ans[id])).length;
-      const t=now();(S.rounds[rk]=S.rounds[rk]||[]).push({t,ok,n:s.ids.length,score:Math.round(ok*100/s.ids.length),el:s.el||0,a:{...s.ans}});s.rt=t;
+      const t=now();(S.rounds[rk]=S.rounds[rk]||[]).push({t,ok,n:s.ids.length,score:Math.round(ok*100/s.ids.length),el:s.el||0,a:{...s.ans},...(s.mode==='exam'?{x:1}:{})});s.rt=t;
     }
   }
   s.done=true;s.temp=false;s.updated=now();save();navReplace('#result/'+sid);
@@ -1716,7 +1717,7 @@ function openRound(key,t,rep){
   s.rt=L[i].t;s.from=from||'';save();
   if(rep)navReplace('#result/'+s.id);else location.hash='result/'+s.id;
 }
-const roundChips=(key,cur,rep)=>(S.rounds[key]||[]).map((r,i)=>`<button class="kw rchip ${r.t===cur?'on':''}" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t},${rep?1:0})">${i+1}회독 <b>${rsc(r)}점</b><small>${r.el?fmtT(r.el)+' · ':''}${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button>`).join('');
+const roundChips=(key,cur,rep)=>(S.rounds[key]||[]).map((r,i)=>`<button class="kw rchip ${r.t===cur?'on':''}" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t},${rep?1:0})">${i+1}회독 <b>${rsc(r)}점</b><small>${r.x?'실전 · ':''}${r.el?fmtT(r.el)+' · ':''}${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button>`).join('');
 function quitSession(sid){dropSession(sid);save();backTo('#solve')}
 function toggleMark(id){touch('m:'+id);S.marks[id]?delete S.marks[id]:S.marks[id]=1;save();rerender()}
 function toggleResolved(id){touch('r:'+id);S.resolved[id]?delete S.resolved[id]:S.resolved[id]=1;save();rerender()}
@@ -1862,7 +1863,11 @@ function finishPrompt(sid){
   const s=S.sessions[sid];if(!s)return;
   if(s.done){navReplace('#result/'+sid);return}
   const left=unanswered(s);
-  if(!left.length){finish(sid,true);return}
+  if(!left.length){
+    if(s.mode==='exam')appConfirm(`${s.ids.length}문항을 모두 작성했습니다.\n제출하면 답을 바꿀 수 없습니다.`,{title:'답안을 제출할까요?',ok:'제출하기'}).then(y=>{if(y)finish(sid,true)});
+    else finish(sid,true);
+    return;
+  }
   closeSheet();
   const d=document.createElement('div');d.className='sheet-bg';d.id='sheet';
   d.innerHTML=`<div class="sheet"><h3>아직 안 푼 문제가 ${left.length}개 있어요</h3><p class="muted">번호를 누르면 바로 그 문제로 이동해요</p>
@@ -1919,19 +1924,19 @@ function roundsPage(sub){
   if(!Q.length)return h+noData();
   const live=liveSessions();
   return h+realExams().filter(e=>groupQs('examsub',`${e.id}~${sub}`).length).map(e=>{
-    const key=`${e.id}~${sub}`,rs=S.rounds[key]||[],qs=groupQs('examsub',key),lv=live.find(s=>s.kind==='examsub'&&s.key===key);
+    const key=`${e.id}~${sub}`,rs=S.rounds[key]||[],qs=groupQs('examsub',key),lvs=live.filter(s=>s.kind==='examsub'&&s.key===key),lv=lvs.find(s=>s.mode!=='exam'),lx=lvs.find(s=>s.mode==='exam');
     const tag=/가답안/.test(e.name)?'<small>가답안</small>':'';
     return `<div class="rcard"><div class="rc-l"><div class="rc-t"><b>${esc(e.id)}</b><span>${rs.length?`${rs.length}회독 최근 ${rsc(rs[rs.length-1])}점${rs.length>1?scDiff(rsc(rs[rs.length-1])-rsc(rs[rs.length-2])):''}`:'아직 회독 기록 없음'}</span>${tag}</div>
-      <div class="stars">${rs.map((r,i)=>`<button class="starb" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t})" title="${i+1}회독 분석 보기">${starSVG(i+1,rsc(r),r.n?r.ok/r.n:r.score/100)}</button>`).join('')}${lv?`<span class="rc-live">${rs.length+1}회차 진행중 ${answered(lv)}/${lv.ids.length}</span>`:''}</div></div>
+      <div class="stars">${rs.map((r,i)=>`<button class="starb" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${r.t})" title="${i+1}회독 분석 보기">${starSVG(i+1,rsc(r),r.n?r.ok/r.n:r.score/100)}</button>`).join('')}${lv?`<span class="rc-live">${rs.length+1}회차 진행중 ${answered(lv)}/${lv.ids.length}</span>`:''}${lx?`<span class="rc-live">실전 진행중 ${answered(lx)}/${lx.ids.length}</span>`:''}</div></div>
       <div class="rc-r"><div class="rc-btn"><button class="r" data-k="${esc(key)}" onclick="resetRound(this.dataset.k)">초기화</button><button class="g" data-k="${esc(key)}" onclick="playRound(this.dataset.k)">${lv?'이어풀기':'풀기'}</button></div>
-      <div class="rc-info">${qs.length}문항${e.cutline!=null?`<br>합격선 ${e.cutline}점`:''}${rs.length?`<a href="javascript:void 0" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${rs[rs.length-1].t})">풀이 분석</a>`:''}<a href="#group/examsub/${enc(key)}">문항 보기</a></div></div></div>`;
+      <div class="rc-info">${qs.length}문항${e.cutline!=null?`<br>합격선 ${e.cutline}점`:''}${rs.length?`<a href="javascript:void 0" data-k="${esc(key)}" onclick="openRound(this.dataset.k,${rs[rs.length-1].t})">풀이 분석</a>`:''}<a href="#group/examsub/${enc(key)}">문항 보기</a></div></div><div class="rc-x"><button class="btn blue" data-k="${esc(key)}" onclick="playRound(this.dataset.k,1)">${lx?'실전 이어서 풀기':'실전처럼 풀기'}<small>${lx?`${answered(lx)}/${lx.ids.length} 작성 · `:''}답을 다 쓰고 한 번에 제출</small></button></div></div>`;
   }).join('');
 }
-function playRound(key){
-  const lv=liveSessions().find(s=>s.kind==='examsub'&&s.key===key);
+function playRound(key,exam){
+  const lv=liveSessions().find(s=>s.kind==='examsub'&&s.key===key&&(s.mode==='exam')===!!exam);
   if(lv){location.hash='quiz/'+lv.id;return}
   const [e,sb]=key.split('~');
-  startSession('examsub',key,`${e} ${subjName(sb)} 풀이`,groupQs('examsub',key).map(q=>q.id),{short:`${e} ${subjShort(sb)}`});
+  startSession('examsub',key,`${e} ${subjName(sb)} ${exam?'실전':'풀이'}`,groupQs('examsub',key).map(q=>q.id),{short:`${e} ${subjShort(sb)}${exam?' 실전':''}`,exam:!!exam});
 }
 async function resetRound(key){
   const [e,sb]=key.split('~'),lv=liveSessions().filter(s=>s.kind==='examsub'&&s.key===key);
@@ -2375,7 +2380,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v57 · 12월 10일';
+const APP_VER='v58 · 12월 11일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
