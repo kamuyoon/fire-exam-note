@@ -585,6 +585,7 @@ html,body{background:#e9e3da}
 .rc-btn .r{background:#f2ece4;color:#6b5f55;border-bottom-left-radius:12px}
 .rc-btn .g{background:var(--grad);box-shadow:0 4px 12px rgba(227,60,20,.25)}
 .rc-info{padding:0;text-align:left;font-size:13.5px;line-height:1.5;display:flex;flex-direction:column}
+.gw{border-top:1px solid #f0ede6}.gw summary{display:flex;justify-content:space-between;gap:10px;padding:11px 0;cursor:pointer;font-size:15px;list-style:none}.gw summary::-webkit-details-marker{display:none}.gw summary>span{flex:none;color:var(--sub);font-size:13px}.gw summary>span b{color:var(--red)}.gwq{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;margin-bottom:6px;background:#faf7f2;border-radius:12px;font-size:14px}.gwq.kb{outline:2px solid var(--ember)}.gwq>div{min-width:0}.gwq small{display:block;color:var(--sub);font-size:12px;margin-top:3px}.gwq>div small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gwq>span{flex:none;text-align:right;font-size:13px}.gwq i,.gwq em{font-style:normal;font-weight:700}.gwq i{color:var(--red)}.gwq em{color:var(--green)}.gwl{display:inline-block;font-size:13.5px;padding:2px 0 12px}
 .rc-x{padding:0 16px 16px}.rc-x .btn{width:100%}.exsub{margin:18px 0 0}.exsub p{margin:0 0 10px}
 .rc-t span b{font:inherit;font-weight:700}.starb.kb{outline:2px solid var(--ember);outline-offset:2px;border-radius:12px}.starb{border:0;background:none;padding:0;line-height:0;cursor:pointer}.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{cursor:pointer;color:var(--ink);font-family:inherit}.rchip small{margin-left:6px;color:var(--sub)}.rchip.on{border-color:#2b1d1d;background:#efece5}
 .rc-info a{margin:0;color:var(--ember)}
@@ -945,6 +946,10 @@ function qstat(id){const a=att(id),ok=a.filter(x=>x.ok).length;return{n:a.length
 function agg(qs){let n=0,ok=0,solved=0;qs.forEach(q=>{const s=qstat(q.id);n+=s.n;ok+=s.ok;if(s.n)solved++});return{total:qs.length,n,ok,wrong:n-ok,solved,rate:n?ok/n:0}}
 function rsc(r){return r.n?Math.round(r.ok*100/r.n):r.score}
 function latestRate(qs){let n=0,ok=0;qs.forEach(q=>{const l=qstat(q.id).last;if(l){n++;if(l.ok)ok++}});return{n,ok,rate:n?ok/n:0}}
+// 오답노트·분석은 공채 기출만 반영(단원별 교재 기출 제외)
+const isReal=q=>!EXAM[q.exam]?.book;
+const SPLIT=['subject','chapter','section','keyword','area'];   // 공채 기출과 교재가 섞이는 묶음
+const mainQs=(t,k)=>SPLIT.includes(t)?groupQs(t,k).filter(isReal):groupQs(t,k);
 const isWrong=id=>!S.resolved[id]&&att(id).some(x=>!x.ok);
 function record(id,c,src){const q=QI[id];if(!q)return false;const ok=answers(q).includes(+c);(S.attempts[id]=S.attempts[id]||[]).push({t:now(),c:+c,ok,src});if(!ok&&S.resolved[id]){delete S.resolved[id];touch('r:'+id)}return ok}
 
@@ -960,7 +965,7 @@ function groupQs(t,k){switch(t){
   case 'area':return areaQs(k);
   case 'mark':return Q.filter(q=>S.marks[q.id]);
   case 'check':return checkRanked('','').map(x=>x.q);
-  case 'wrong':return Q.filter(q=>isWrong(q.id));
+  case 'wrong':return Q.filter(q=>isReal(q)&&isWrong(q.id));
   default:return []}}
 function groupName(t,k){switch(t){
   case 'exam':return examName(k);
@@ -987,11 +992,11 @@ function startSession(kind,key,title,ids,opt={}){
   done.slice(15).forEach(s=>dropSession(s.id));
   save();location.hash='quiz/'+id;
 }
-function startGroup(t,k,f){
-  let qs=groupQs(t,k);
+function startGroup(t,k,f,book){
+  let qs=book?groupQs(t,k).filter(q=>!isReal(q)):mainQs(t,k);
   if(f==='new')qs=qs.filter(q=>!att(q.id).length);
   if(f==='wrong')qs=qs.filter(q=>isWrong(q.id));
-  const name=groupName(t,k);
+  const name=groupName(t,k)+(book?' 교재':'');
   startSession(t,k,name+({all:'',new:' · 안 푼 문제',wrong:' · 틀린 문제'}[f]||''),qs.map(q=>q.id),{...OPT,short:name});
 }
 function openList(t,k,i){startSession(t,k,groupName(t,k),groupQs(t,k).map(q=>q.id),{idx:+i,temp:true})}
@@ -1371,7 +1376,7 @@ PAGES.sbook=(sub,tab='solve')=>{
     return h;
   }
   const read=tab==='read';
-  h+=read?intro('정독','문제와 정답·해설을 한 화면에서 차례로 읽어요. 읽던 곳은 기억해 둬요'):intro('문풀','단원별로 직접 풀고 채점해요. 틀린 문제는 오답노트에 쌓여요');
+  h+=read?intro('정독','문제와 정답·해설을 한 화면에서 차례로 읽어요. 읽던 곳은 기억해 둬요'):intro('문풀','단원별로 직접 풀고 채점해요. 틀린 문제는 각 단원 안에서 다시 볼 수 있어요');
   booksOf(sub).forEach(e=>{
     const all=groupQs('exam',e.id);
     if(booksOf(sub).length>1)h+=`<div class="subhead">${esc(e.name)}</div>`;
@@ -1427,21 +1432,23 @@ let READCUR=()=>0;
 
 /* ================= group ================= */
 PAGES.group=(type,key)=>{
-  const qs=groupQs(type,key),a=agg(qs),name=groupName(type,key);
+  const qs=mainQs(type,key),bk=SPLIT.includes(type)?groupQs(type,key).filter(q=>!isReal(q)):[],a=agg(qs),name=groupName(type,key);
   const nNew=qs.filter(q=>!att(q.id).length).length,nW=qs.filter(q=>isWrong(q.id)).length;
   const cap=(type==='chapter'||type==='section')&&!isUnc(key)?`${esc(subjName(codeSubject(key)))} · ${esc(key)}`:type==='keyword'?'키워드':'';
-  let h=hero(topBar(name)+(cap?`<div class="gcap">${cap}</div>`:'')+`<div class="gsum"><div><b>${qs.length}</b><span>문항</span></div><div><b>${qs.length-nNew}</b><span>푼 문항</span></div><div><b>${a.n?pct(a.rate):'-'}</b><span>정답률</span></div><div><b>${nW}</b><span>오답</span></div></div>`,'slim');
+  let h=hero(topBar(name)+(cap?`<div class="gcap">${cap}</div>`:'')+`<div class="gsum"><div><b>${qs.length}</b><span>${SPLIT.includes(type)?'공채 기출':'문항'}</span></div><div><b>${qs.length-nNew}</b><span>푼 문항</span></div><div><b>${a.n?pct(a.rate):'-'}</b><span>정답률</span></div><div><b>${nW}</b><span>오답</span></div></div>`,'slim');
   const d=`data-t="${esc(type)}" data-k="${esc(key)}"`;
   h+=`<div class="card"><div class="opts"><label><input type="checkbox" ${OPT.shuffle?'checked':''} onchange="OPT.shuffle=this.checked">순서 섞기</label><label><input type="checkbox" ${OPT.exam?'checked':''} onchange="OPT.exam=this.checked">실전 모드 (마지막에 채점)</label></div>
     <div class="sbtns"><button class="btn" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'all')" ${qs.length?'':'disabled'}>전체 풀기<small>${qs.length}문항</small></button><button class="btn blue" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'new')" ${nNew?'':'disabled'}>안 푼 문제<small>${nNew}문항</small></button><button class="btn red" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'wrong')" ${nW?'':'disabled'}>틀린 문제<small>${nW}문항</small></button></div></div>`;
+  if(type!=='wrong')h+=groupWrongCard(type,key);
+  if(bk.length){const bn=bk.filter(q=>!att(q.id).length).length,bw=bk.filter(q=>isWrong(q.id)).length;h+=`<div class="card"><h4>교재 기출로 더 풀기</h4><p class="muted" style="margin:0 0 12px;font-size:13px">오답노트와 분석에는 들어가지 않습니다</p><div class="sbtns"><button class="btn" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'all',1)">전체 풀기<small>${bk.length}문항</small></button><button class="btn blue" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'new',1)" ${bn?'':'disabled'}>안 푼 문제<small>${bn}문항</small></button><button class="btn red" ${d} onclick="startGroup(this.dataset.t,this.dataset.k,'wrong',1)" ${bw?'':'disabled'}>틀린 문제<small>${bw}문항</small></button></div></div>`}
   if(type==='exam'){
     const subs=uniq(qs.map(q=>q.subject));
     h+=`<div class="card"><h4>과목별 풀기</h4>${subs.map(s=>{const k=`${key}~${s}`,sq=groupQs('examsub',k),la=latestRate(sq);return `<div class="grow" style="padding:12px 0"><a class="gm" href="#group/examsub/${enc(k)}"><b>${esc(subjName(s))}</b><small>${sq.length}문항${la.n?` · 최근 ${la.ok}/${la.n}`:''}</small></a></div>`}).join('')}</div>`;
   }
   if(type==='bookch'){const c=key.split('~')[1],r=c&&codeBp(c),sb=c&&codeSubject(c);if(r&&BS(sb))h+=`<div class="card"><h4>기본서</h4><p class="muted" style="margin:0 0 12px;font-size:14px">${esc(SUBJ[sb].basic.name)} ${bsR(sb,r)} · 문제 풀기 전에 훑어보세요</p>${bsLink(sb,r[0],'이 단원 기본서 펼치기','pill b')}</div>`}
-  if(type==='chapter'||type==='section'||type==='subject'||type==='exam'||type==='examsub'){
+  if(type==='chapter'||type==='section'||type==='subject'||type==='exam'||type==='examsub'||type==='area'){
     if((type==='chapter'||type==='section')&&!isUnc(key)&&codeBp(key)&&BS(codeSubject(key))){const r=codeBp(key);h+=`<div class="card"><h4>기본서</h4><p class="muted" style="margin:0 0 12px;font-size:14px">${esc(SUBJ[codeSubject(key)].basic.name)} ${bsR(codeSubject(key),r)} · 문제 풀기 전에 훑어보세요</p>${bsLink(codeSubject(key),r[0],'이 단원 기본서 펼치기','pill b')}</div>`}
-    const lv=type==='chapter'?2:1;
+    const lv=type==='chapter'||type==='area'?2:1;
     const keys=uniq(qs.flatMap(q=>lv===1?qChapters(q):qSections(q)));
     const rows=keys.map(k=>{const g=qs.filter(q=>hasCode(q,k)),ga=agg(g);return{k,g,ga}}).filter(r=>r.ga.n).sort((x,y)=>(1-y.ga.rate)-(1-x.ga.rate)||y.ga.wrong-x.ga.wrong);
     if(rows.length)h+=`<div class="card"><h4>취약 ${lv===1?'단원':'세부단원'}</h4>${rows.slice(0,6).map(r=>`<a class="wk" href="#group/${lv===1?'chapter':'section'}/${enc(r.k)}"><span>${esc(groupName('code',r.k))}</span><span>오답률 <b>${pct(1-r.ga.rate)}</b> · ${r.ga.wrong}/${r.ga.n}</span></a>`).join('')}</div>`;
@@ -1494,7 +1501,7 @@ PAGES.quiz=sid=>{
     }
     h+=`<div class="qinfo">이 문제 누적 풀이 ${st.n}회 · 정답 ${st.ok} · 오답 ${st.wrong}</div>
     ${memoBlock(sid,id)}
-    ${st.wrong?`<div style="margin-top:10px"><button class="pill sm ${S.resolved[id]?'':'gr'}" data-a="${esc(id)}" onclick="toggleResolved(this.dataset.a)">${S.resolved[id]?'오답노트에 다시 넣기':'오답노트에서 제외'}</button></div>`:''}`;
+    ${st.wrong?`<div style="margin-top:10px"><button class="pill sm ${S.resolved[id]?'':'gr'}" data-a="${esc(id)}" onclick="toggleResolved(this.dataset.a)">${isReal(q)?(S.resolved[id]?'오답노트에 다시 넣기':'오답노트에서 제외'):(S.resolved[id]?'틀린 문제에 다시 넣기':'틀린 문제에서 제외')}</button></div>`:''}`;
   }else if(live)h+=`<div class="exsub"><p class="qinfo">제출하기 전에는 정답이 나오지 않고, 답은 언제든 바꿀 수 있습니다</p><button class="btn full ${answered(s)<s.ids.length?'blue':''}" onclick="finishPrompt('${sid}')">답안 제출하기<small>${answered(s)} / ${s.ids.length} 작성</small></button></div>`;
   return h+`</div>`+qbar(s);
 };
@@ -1534,7 +1541,7 @@ function smoothTo(y){
 }
 /* 일반 화면 키보드 이동: ↑↓(←→) 항목 이동, Enter 열기, Esc 뒤로, ↑↓ 길게 = 스크롤 */
 let PAGEKB={h:'',i:-1};
-const KBSEL='#view .tabs a,#view a.grow,#view a.card,#view a.cc,#view a.wk,#view a.kw,#view .sbtns button,#view .row-btns a,#view .row-btns button,#view button.btn,#view .pill,#view .starb,#view .rchip,#view .rc-btn button';
+const KBSEL='#view .tabs a,#view a.grow,#view a.card,#view a.cc,#view a.wk,#view a.kw,#view .sbtns button,#view .row-btns a,#view .row-btns button,#view button.btn,#view .pill,#view .starb,#view .gwq,#view .gwl,#view .rchip,#view .rc-btn button';
 function pageKey(e){
   if(e.key==='Escape'){e.preventDefault();goBack();return true}
   const items=[...document.querySelectorAll(KBSEL)].filter(el=>el.offsetParent&&!el.disabled&&!el.closest('.qbar'));
@@ -1650,7 +1657,7 @@ function choose(sid,n){
   if(s.mode!=='exam'){
     if(s.ans[id]!=null)return;s.ans[id]=n;const ok=record(id,n,s.kind);QV.toExp=true;
     if(ok&&s.kind==='wrong'&&!S.resolved[id])setTimeout(async()=>{
-      if(await appConfirm('맞힌 문제를 오답노트에서 지울까요?\n지워도 풀이 기록은 남아요.',{title:'정답이에요!',ok:'오답노트에서 지우기',cancel:'계속 남기기'})){touch('r:'+id);S.resolved[id]=1;save();rerender()}
+      if(await appConfirm(`맞힌 문제를 ${isReal(QI[id])?'오답노트':'틀린 문제 목록'}에서 지울까요?\n지워도 풀이 기록은 남아요.`,{title:'정답이에요!',ok:'목록에서 지우기',cancel:'계속 남기기'})){touch('r:'+id);S.resolved[id]=1;save();rerender()}
     },450);
   }
   else s.ans[id]=s.ans[id]===n?undefined:n;
@@ -1787,7 +1794,7 @@ function areaName(key){const [sub,i]=key.split(':');const a=(AREAS[sub]||[])[+i]
 function focusRows(sub,ansMap){
   const nq=25;
   return (AREAS[sub]||[]).map((a,i)=>{
-    const key=areaKey(sub,i),qs=areaQs(key);
+    const key=areaKey(sub,i),qs=ansMap?areaQs(key):areaQs(key).filter(isReal);
     let n=0,ok=0;
     if(ansMap){qs.forEach(q=>{if(q.id in ansMap){n++;if(answers(q).includes(+ansMap[q.id]))ok++}})}
     else{const g=agg(qs);n=g.n;ok=g.ok}
@@ -1968,6 +1975,7 @@ function sessionHome(s){
   if(s.kind==='omr')return ['#omr','채점 목록으로 돌아가기'];
   if(s.kind==='round')return ['#rounds','회독 현황으로 돌아가기'];
   if(s.kind==='random')return ['#random','랜덤 풀이로 돌아가기'];
+  if((SPLIT.includes(s.kind)||s.kind==='bookch')&&s.key)return [`#group/${s.kind}/${enc(s.key)}`,'이 파트로 돌아가기'];
   return ['#solve','문제풀이로 돌아가기'];
 }
 PAGES.result=sid=>{
@@ -2000,27 +2008,43 @@ function retryWrong(sid){const s=S.sessions[sid];const ids=s.ids.filter(id=>QI[i
 let WF={sub:'',exam:'',q:''};
 PAGES.wrong=()=>hero(topBar('오답노트',{back:false,right:`<a class="link" href="#memo">메모장</a>`})
   +`<button class="btn full" style="margin-top:14px" onclick="wrongStart()">${ic('edit')} 오답노트 문제풀기</button><div class="wbtns"><button class="pill r" onclick="wrongReset()">풀이 초기화 ${ic('refresh')}</button><a class="pill b" href="#stats/focus">오답통계 ${ic('chart')}</a></div>
-  <div class="wf"><select onchange="WF.sub=this.value;wrongList()"><option value="">과목</option>${D.subjects.map(s=>`<option value="${s.id}" ${WF.sub===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><select onchange="WF.exam=this.value;wrongList()"><option value="">회차</option>${D.exams.map(e=>`<option value="${esc(e.id)}" ${WF.exam===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
+  <div class="wf"><select onchange="WF.sub=this.value;wrongList()"><option value="">과목</option>${D.subjects.map(s=>`<option value="${s.id}" ${WF.sub===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}</select><select onchange="WF.exam=this.value;wrongList()"><option value="">회차</option>${realExams().map(e=>`<option value="${esc(e.id)}" ${WF.exam===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></div>
   <div class="wf"><input placeholder="검색 (문제, 키워드, 단원)" value="${esc(WF.q)}" oninput="WF.q=this.value;wrongList()"><button class="pill r" onclick="WF={sub:'',exam:'',q:''};rerender()" aria-label="필터 초기화">${ic('refresh')}</button></div>`,'')
   +`<div id="wcount" class="wcount"></div><div id="wlist"></div>`;
 AFTER.wrong=()=>wrongList();
 const lastWrongT=id=>{const a=att(id).filter(x=>!x.ok);return a.length?a[a.length-1].t:0};
 function wrongItems(){
   const t=WF.q.trim().toLowerCase();
-  return Q.filter(q=>isWrong(q.id)&&(!WF.sub||q.subject===WF.sub)&&(!WF.exam||q.exam===WF.exam)
+  return Q.filter(q=>isReal(q)&&isWrong(q.id)&&(!WF.sub||q.subject===WF.sub)&&(!WF.exam||q.exam===WF.exam)
     &&(!t||[q.q,q.explain,...q.keywords,...q.codes,...q.codes.flatMap(ancestors).map(codeName),qLabel(q)].join(' ').toLowerCase().includes(t)))
     .sort((a,b)=>lastWrongT(b.id)-lastWrongT(a.id));
 }
 function wrongList(){
   const it=wrongItems();
-  $('#wcount').textContent=`${it.length}문항`;
+  $('#wcount').textContent=`공채 기출 ${it.length}문항`;
   $('#wlist').innerHTML=it.length?it.map((q,i)=>{const st=qstat(q.id);return `<div class="wi" onclick="wrongOpen(${i})"><div class="wt"><b>${esc(qLabel(q))}</b><span class="wd">${mdK(lastWrongT(q.id))}</span><span class="xb">${ic('x')}${st.wrong>1?st.wrong:''}</span>${st.last.ok?'<span class="okb">최근 정답</span>':''}</div>${chipsFor(q)}</div>`}).join(''):'<p class="empty">오답이 없습니다</p>';
 }
 function wrongOpen(i){location.hash='wview/'+i}
-function wrongRetry(i){startSession('wrong','','오답노트',wrongItems().map(q=>q.id),{idx:i,temp:true})}
-PAGES.wview=(i)=>{
-  const it=wrongItems();i=Math.min(Math.max(0,+i||0),it.length-1);
-  let h=hero(topBar('오답 복습',{backHref:'#wrong'})+`<div class="gcap">${it.length?`${i+1} / ${it.length}`:''}</div>`,'slim');
+function wrongRetry(i){const [,,t,k]=location.hash.slice(1).split('/').map(decodeURIComponent);startSession('wrong','',t?groupName(t,k)+' 오답':'오답노트',(t?groupWrong(t,k).flatMap(g=>g.qs):wrongItems()).map(q=>q.id),{idx:i,temp:true})}
+// 묶음 안에서 틀린 문제를 파트별로(많이 틀린 파트부터)
+function groupWrong(t,k){
+  const m=new Map(),lv2=['chapter','section','area'].includes(t);
+  const inA=c=>t==='section'?ancestors(c).includes(k):t==='chapter'?ancestors(c).includes(k):t==='area'?(AREAS[k.split(':')[0]]?.[+k.split(':')[1]]?.codes||[]).some(x=>ancestors(c).includes(x)):true;
+  const part=q=>(lv2?qSections(q).find(inA)||qChapters(q).find(inA):0)||(t==='bookch'&&qSections(q)[0])||qChapters(q)[0];
+  const all=mainQs(t,k);
+  all.forEach(q=>{const c=part(q),g=m.get(c)||m.set(c,{code:c,n:0,qs:[]}).get(c);g.n++;if(isWrong(q.id))g.qs.push(q)});
+  return [...m.values()].filter(g=>g.qs.length).sort((a,b)=>b.qs.length-a.qs.length||b.qs.length/b.n-a.qs.length/a.n);
+}
+function groupWrongCard(t,k){
+  const gs=groupWrong(t,k),tot=gs.reduce((a,g)=>a+g.qs.length,0);if(!tot)return '';
+  let i=0;
+  return `<div class="card"><h4>어디서 틀렸는지 <span class="badge">${tot}</span></h4>${gs.map(g=>`<details class="gw" ${tot<=30?'open':''}><summary><b>${esc(groupName('code',g.code))}</b><span>${g.n}문항 중 <b>${g.qs.length}</b></span></summary>${g.qs.map(q=>{
+    const w=att(q.id).filter(x=>!x.ok),l=w[w.length-1],tx=String(q.q||'').replace(/[*_#<>]+/g,' ').trim();
+    return `<a class="gwq" href="#wview/${i++}/${t}/${enc(k)}"><div><b>${esc(qLabel(q))}</b>${tx?`<small>${esc(tx)}</small>`:''}</div><span>내 답 <i>${NUM[l.c-1]||'-'}</i> 정답 <em>${answers(q).map(a=>NUM[a-1]).join(' ')}</em><small>${mdK(l.t)}${w.length>1?` · ${w.length}번 틀림`:''}${qstat(q.id).last.ok?' · 최근 정답':''}</small></span></a>`}).join('')}${t!=='section'&&t!=='bookch'&&!isUnc(g.code)&&g.code!==k?`<a class="link gwl" href="#group/${levelOf(g.code)===1?'chapter':'section'}/${enc(g.code)}">이 파트 풀기</a>`:''}</details>`).join('')}<p class="muted" style="font-size:12.5px;margin:10px 0 0">문제를 누르면 그때 고른 답과 해설을 볼 수 있습니다</p></div>`;
+}
+PAGES.wview=(i,t,k)=>{
+  const it=t?groupWrong(t,k).flatMap(g=>g.qs):wrongItems(),sfx=t?`/${t}/${enc(k)}`:'';i=Math.min(Math.max(0,+i||0),it.length-1);
+  let h=hero(topBar('오답 복습',{backHref:t?'#group'+sfx:'#wrong'})+`<div class="gcap">${it.length?`${i+1} / ${it.length}`:''}</div>`,'slim');
   const q=it[i];if(!q)return h+'<p class="empty">오답이 없습니다</p>';
   const ans=answers(q),wr=att(q.id).filter(x=>!x.ok),last=wr[wr.length-1],c=last?+last.c:null,st=qstat(q.id);
   const cls=n=>ans.includes(n)?' correct':c===n?' wrong':'';
@@ -2039,7 +2063,7 @@ PAGES.wview=(i)=>{
     ${att(q.id).length>1?`<div class="muted" style="font-size:13px;margin-top:12px">풀이 기록 · ${hist}</div>`:''}
     ${qMemos(q.id).length?`<details class="qm-peek" open><summary>${ic('list')} 메모 ${qMemos(q.id).length}개</summary>${memoList(q.id)}</details>`:''}
     </div>
-    <div class="qbar"><button class="qb" ${i<=0?'disabled':''} onclick="navReplace('#wview/${i-1}')">이전 오답</button><button class="qb" onclick="wrongRetry(${i})">다시 풀기</button><button class="qb main" ${i>=it.length-1?'disabled':''} onclick="navReplace('#wview/${i+1}')">다음 오답</button></div>`;
+    <div class="qbar"><button class="qb" ${i<=0?'disabled':''} onclick="navReplace('#wview/${i-1}${sfx}')">이전 오답</button><button class="qb" onclick="wrongRetry(${i})">다시 풀기</button><button class="qb main" ${i>=it.length-1?'disabled':''} onclick="navReplace('#wview/${i+1}${sfx}')">다음 오답</button></div>`;
   return h;
 };
 function wrongStart(){const ids=wrongItems().map(q=>q.id);if(ids.length)startSession('wrong','','오답노트 풀기',ids,{short:'오답노트'})}
@@ -2052,12 +2076,12 @@ async function wrongReset(){
 /* ================= stats ================= */
 const STAB=[['focus','집중공략'],['day','일자별'],['exam','회차별'],['subject','과목별'],['chapter','단원별'],['section','세부단원별'],['keyword','키워드별']];
 function weakGroups(type,sub){
-  const pool=sub?Q.filter(q=>q.subject===sub):Q;
+  const pool=Q.filter(q=>isReal(q)&&(!sub||q.subject===sub));
   const keys=type==='chapter'?uniq(pool.flatMap(qChapters)):type==='section'?uniq(pool.flatMap(qSections)):uniq(pool.flatMap(q=>q.keywords));
   return keys.map(k=>{
     const qs=type==='keyword'?pool.filter(q=>q.keywords.includes(k)):pool.filter(q=>hasCode(q,k));
     let w,subj;
-    if(type==='chapter'){subj=codeSubject(k);const tot=Q.filter(q=>q.subject===subj).length;w=tot?qs.length/tot:0}
+    if(type==='chapter'){subj=codeSubject(k);const tot=Q.filter(q=>isReal(q)&&q.subject===subj).length;w=tot?qs.length/tot:0}
     else if(type==='section'){subj=codeSubject(k);w=qs.length/(EXN[subj]||1)}
     else{const ss=uniq(qs.map(q=>q.subject));subj=ss.length===1?ss[0]:'';w=qs.length/((sub?EXN[sub]:realExams().length)||1)}
     return{type,key:k,name:type==='keyword'?k:groupName('code',k),subj,qs,a:agg(qs),w};
@@ -2080,11 +2104,11 @@ PAGES.stats=(tab='focus',sub='')=>{
   let h=hero(topBar('점수 통계',{back:false})+tabs(STAB,tab,t=>`#stats/${t}`)+(['chapter','section','keyword'].includes(tab)?subjPills(sub,k=>`#stats/${tab}/${k}`):tab==='focus'?subjPills(sub,k=>`#stats/focus/${k}`,false):''));
   if(tab==='focus'){
     const rows=focusRows(sub);
-    h+=intro('영역별 집중공략','출제비중과 내 오답률을 합쳐 점수를 가장 많이 잃는 영역부터 보여드려요','*출제비중은 공개된 과목별 출제유형 분석(25문항 기준) 참고값이며 연도별로 변동이 있습니다. 1문항 2점 기준.')
+    h+=intro('영역별 집중공략','출제비중과 내 오답률을 합쳐 점수를 가장 많이 잃는 영역부터 보여드려요','*공채 기출을 푼 기록만 반영합니다. 출제비중은 공개된 과목별 출제유형 분석(25문항 기준) 참고값이며 연도별로 변동이 있습니다. 1문항 2점 기준.')
       +focusTop(rows,'지금 가장 먼저 잡을 영역')+focusCards(rows);
   }
   if(tab==='day'){
-    const by={};Object.values(S.attempts).forEach(a=>a.forEach(x=>{const k=ymd(x.t);by[k]=by[k]||{ok:0,no:0};x.ok?by[k].ok++:by[k].no++}));
+    const by={};Object.entries(S.attempts).forEach(([id,a])=>QI[id]&&isReal(QI[id])&&a.forEach(x=>{const k=ymd(x.t);by[k]=by[k]||{ok:0,no:0};x.ok?by[k].ok++:by[k].no++}));
     const days=Object.keys(by).sort().slice(-30),mx=Math.max(1,...days.map(d=>Math.max(by[d].ok,by[d].no)));
     h+=intro('일자별 성적','일자별 정답 수와 정답률의 추이를 보며,<br>매일 쌓이는 실력을 직접 확인하세요.')
       +`<div class="legend"><span><i class="c-g"></i>정답수</span><span><i class="c-r"></i>오답수</span><span><i class="c-b"></i>정답률</span></div>`
@@ -2100,8 +2124,8 @@ PAGES.stats=(tab='focus',sub='')=>{
         ${rs.length?`<div class="rchips" style="margin-top:8px">${roundChips(key)}</div>`:''}</div></div>`}).join(''):'<p class="empty">아직 푼 회차가 없습니다</p>');
   }
   if(tab==='subject'){
-    h+=intro('과목별 성적','과목별 정답률과 진도율을 비교해<br>어느 과목에 시간을 더 써야 할지 판단하세요.','*진도율 = 한 번 이상 푼 문항 / 전체 문항')
-      +D.subjects.map(s=>{const qs=groupQs('subject',s.id),a=agg(qs),pr=qs.length?a.solved/qs.length:0;
+    h+=intro('과목별 성적','과목별 정답률과 진도율을 비교해<br>어느 과목에 시간을 더 써야 할지 판단하세요.','*공채 기출만 반영합니다. 진도율 = 한 번 이상 푼 문항 / 전체 문항')
+      +D.subjects.map(s=>{const qs=mainQs('subject',s.id),a=agg(qs),pr=qs.length?a.solved/qs.length:0;
         return `<div class="wrow"><div class="wname">${esc(s.name)}</div><div><div class="whead">${a.n?`${a.n}문제 중 ${a.ok}개 맞춤`:`미풀이 · ${qs.length}문항`}<a href="#group/subject/${s.id}">자세히 보기</a></div>
         <div class="bl"><span>정답률</span><div class="track">${a.n?`<div class="fill green" style="width:${a.rate*100}%">${pct(a.rate,1)}</div>`:''}</div></div>
         <div class="bl"><span>진도율</span><div class="track"><div class="fill blue ${pr?'':'zero'}" style="width:${pr*100}%">${pct(pr)}</div></div></div></div></div>`}).join('');
@@ -2335,7 +2359,7 @@ PAGES.settings=()=>{
   +accountCard()+adminCards()+`<div class="card"><h4>내 정보</h4><label class="field">닉네임<input value="${esc(S.nickname)}" placeholder="수험생" onchange="S.nickname=this.value.trim();touch('nick');save()"></label><label class="field">목표 시험일<input type="date" value="${esc(S.examDate)}" onchange="S.examDate=this.value;touch('examDate');save()"></label></div>
   <div class="card verc"><h4>앱 버전</h4><p style="margin:0;font-size:15px"><b>${APP_VER}</b> <span class="muted" id="verlatest"></span></p><p class="muted" style="margin:6px 0 0;font-size:12px">${esc(contentInfo())}</p><button class="pill sm" style="margin-top:8px" onclick="contentReload()">문제 데이터 다시 불러오기</button></div>${installCard(false)}${lockCard()}<div class="card"><h4>오프라인 저장</h4><p class="muted" style="margin:0 0 12px;font-size:14px">문제 이미지를 폰에 미리 받아두면 인터넷 없이도 풀 수 있어요 (약 3MB)</p><button class="pill b" onclick="cacheAll(this)">전체 문제 오프라인 저장</button></div>${ME.m&&ME.m.is_admin?`<div class="card"><h4>기출 데이터</h4><p class="muted" style="margin:0 0 12px;font-size:14px">과목 ${D.subjects.length} · 회차 ${D.exams.length} · 문제 ${Q.length}</p>
     <div class="row-btns"><span class="pill filebtn">기출 데이터 불러오기<input type="file" accept=".json,.js,application/json" onchange="importData(this)"></span>${(user.exams||[]).length||(user.subjects||[]).length?`<button class="pill gr" onclick="clearUserData()">불러온 데이터 삭제</button>`:''}<a class="pill w" href="#toc">목차·코드표</a></div><div class="msg" id="dmsg"></div></div>`:''}
-  <div class="card"><h4>학습 기록</h4><p class="muted" style="margin:0 0 12px;font-size:14px">누적 풀이 ${nAtt}회 · 오답 ${Q.filter(q=>isWrong(q.id)).length}문항 · 메모 ${S.memos.length}</p>
+  <div class="card"><h4>학습 기록</h4><p class="muted" style="margin:0 0 12px;font-size:14px">누적 풀이 ${nAtt}회 · 오답 ${groupQs('wrong').length}문항 · 메모 ${S.memos.length}</p>
     <div class="row-btns"><button class="pill b" onclick="exportBackup()">백업 내보내기</button><span class="pill b filebtn">백업 불러오기<input type="file" accept=".json" onchange="importBackup(this)"></span><button class="pill r" onclick="resetAll()">기록 초기화</button></div><div class="msg" id="bmsg"></div></div>
 `;
 };
@@ -2380,7 +2404,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v58 · 12월 11일';
+const APP_VER='v59 · 12월 11일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2673,7 +2697,7 @@ PAGES.unlock=(app='')=>{
   const imgs=q.img?[].concat(q.img).map(x=>`<img class="qimg${q.qi?' bk':''}" data-src="${esc(x)}" alt="">`).join(''):'';
   const rows=q.choices.map((t,i)=>{const n=i+1;let cl='';if(rev){if(ans.includes(n))cl=' correct';else if(c===n)cl=' wrong'}return `<button class="crow${cl}" onclick="lockChoose(${n})"><span class="cn">${NUM[i]}</span><span class="ct">${fmt(t)}</span></button>`}).join('');
   let h=`<div class="lk">${head}<div class="card lk-card"><div class="qsrc">${esc(examName(q.exam))} · ${esc(subjName(q.subject))} ${q.no}번 · ${LOCK.tried}번째 문제</div><h2 class="qtitle"><b>${q.no}</b>${fmt(q.q)}</h2>${imgs}<div class="choices">${rows}</div>`;
-  if(rev&&!ans.includes(c))h+=`<div class="verdict no">${ic('x')}오답<span>정답 ${ans.map(a=>NUM[a-1]).join(' ')} · 오답노트에 담았어요</span></div>${q.explain?`<div class="exp">${fmt(q.explain)}</div>`:''}<button class="btn full" style="margin-top:14px" onclick="LOCK.qid='';rerender()">다음 문제 풀기</button>`;
+  if(rev&&!ans.includes(c))h+=`<div class="verdict no">${ic('x')}오답<span>정답 ${ans.map(a=>NUM[a-1]).join(' ')}${isReal(q)?' · 오답노트에 담았어요':''}</span></div>${q.explain?`<div class="exp">${fmt(q.explain)}</div>`:''}<button class="btn full" style="margin-top:14px" onclick="LOCK.qid='';rerender()">다음 문제 풀기</button>`;
   return h+`</div></div>`;
 };
 function lockChoose(n){
