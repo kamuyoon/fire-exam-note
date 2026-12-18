@@ -2210,7 +2210,7 @@ async function resDelRound(sid){const s=S.sessions[sid],k=s&&roundKey(s);if(!k||
 function resultExtra(sid){const s=S.sessions[sid];if(!s||!s.done)return '';
   const ni=s.ids.filter(id=>S.ink&&S.ink['sc:'+id]).length,k=roundKey(s),rec=k&&s.rt&&(S.rounds[k]||[]).some(r=>r.t===s.rt);
   if(!ni&&!rec)return '';
-  return `<div class="card"><h4>필기·기록</h4><p class="muted" style="margin:0 0 10px;font-size:13.5px">${ni?`이 풀이 중 필기가 남아 있는 문제 ${ni}개 · 해설 보기에서 그대로 보입니다`:'필기가 남은 문제는 없습니다'}</p><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn" onclick="recDelInk(S.sessions['${sid}'].ids)" ${ni?'':'disabled'}>이 풀이 필기 지우기</button><button class="btn" onclick="resDelRound('${sid}')" ${rec?'':'disabled'}>이 기록 삭제</button></div><a class="btn full" style="margin-top:8px" href="#records">기록 관리 전체 보기</a></div>`}
+  return `<div class="card"><h4>필기·기록</h4><p class="muted" style="margin:0 0 10px;font-size:13.5px">${ni?`이 풀이 중 필기가 남아 있는 문제 ${ni}개 · 해설 보기에서 그대로 보입니다`:'필기가 남은 문제는 없습니다'}</p><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn" onclick="recDelInk(S.sessions['${sid}'].ids)" ${ni?'':'disabled'}>이 풀이 필기 지우기</button><button class="btn" onclick="resDelRound('${sid}')" ${rec?'':'disabled'}>이 기록 삭제</button></div><button class="btn full" style="margin-top:8px" onclick="location.hash='records'">기록 관리 전체 보기</button></div>`}
 PAGES.result=sid=>{
   const s=S.sessions[sid];if(!s)return hero(topBar('결과'),'slim')+'<p class="empty">결과를 찾을 수 없습니다</p>';
   const rows=s.ids.map((id,i)=>{const q=QI[id],c=s.ans[id];return{id,i,q,c,ok:!!q&&c!=null&&answers(q).includes(+c)}});
@@ -2675,10 +2675,10 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
     +`<p class="muted" style="font-size:12px;margin:8px 0 0">최근 3년 비율 = 2024·2025·2026 공채에서 영역별로 나온 비율을 이번 문항 수에 맞춘 값</p></div>`}
 {const _r=PAGES.result;PAGES.result=sid=>{const h=_r(sid),a=resultAreas(sid),i=h.indexOf('<div class="card');return (i<0?h+a:h.slice(0,i)+a+h.slice(i))+resultExtra(sid)}}
 {const _q=PAGES.quiz,_a=AFTER.quiz;
-  PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><a class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" href="#solve">나중에 이어풀기</a></div>`;return _q(sid,...a)};
+  PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v68 · 12월 18일';
+const APP_VER='v69 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
