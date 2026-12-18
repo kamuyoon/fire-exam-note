@@ -586,6 +586,9 @@ html,body{background:#e9e3da}
 .rc-btn .g{background:var(--grad);box-shadow:0 4px 12px rgba(227,60,20,.25)}
 .rc-info{padding:0;text-align:left;font-size:13.5px;line-height:1.5;display:flex;flex-direction:column}
 .gw{border-top:1px solid #f0ede6}.gw summary{display:flex;justify-content:space-between;gap:10px;padding:11px 0;cursor:pointer;font-size:15px;list-style:none}.gw summary::-webkit-details-marker{display:none}.gw summary>span{flex:none;color:var(--sub);font-size:13px}.gw summary>span b{color:var(--red)}.gwq{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;margin-bottom:6px;background:#faf7f2;border-radius:12px;font-size:14px}.gwq.kb{outline:2px solid var(--ember)}.gwq>div{min-width:0}.gwq small{display:block;color:var(--sub);font-size:12px;margin-top:3px}.gwq>div small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gwq>span{flex:none;text-align:right;font-size:13px}.gwq i,.gwq em{font-style:normal;font-weight:700}.gwq i{color:var(--red)}.gwq em{color:var(--green)}.gwl{display:inline-block;font-size:13.5px;padding:2px 0 12px}
+#view{position:relative}canvas.scr{position:absolute;left:0;top:0;pointer-events:none;z-index:15}.ib-sz{display:block;border-radius:50%}
+.soxn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}.soxn>span{flex:1;font-weight:700;font-size:14.5px;min-width:120px}.soxn small{display:block;font-weight:500;color:var(--sub);font-size:12px}
+.oxw{background:#faf7f2;border-radius:12px;padding:0 12px;margin-bottom:6px}.oxw>summary{display:flex;gap:10px;justify-content:space-between;padding:10px 0;cursor:pointer;list-style:none;font-size:14px;line-height:1.5}.oxw>summary::-webkit-details-marker{display:none}.oxw>summary em{flex:none;font-style:normal;font-size:13px;white-space:nowrap}.oxw>summary i{font-style:normal;color:var(--red);font-weight:700}.oxw>summary b{color:var(--green)}.oxw[open]{padding-bottom:10px}
 .rc-x{padding:0 16px 16px}.rc-x .btn{width:100%}.exsub{margin:18px 0 0}.exsub p{margin:0 0 10px}
 .rc-t span b{font:inherit;font-weight:700}.starb.kb{outline:2px solid var(--ember);outline-offset:2px;border-radius:12px}.starb{border:0;background:none;padding:0;line-height:0;cursor:pointer}.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{cursor:pointer;color:var(--ink);font-family:inherit}.rchip small{margin-left:6px;color:var(--sub)}.rchip.on{border-color:#2b1d1d;background:#efece5}
 .rc-info a{margin:0;color:var(--ember)}
@@ -1027,11 +1030,12 @@ function render(keep){
   const v=$('#view');
   const g=gateState();
   document.body.classList.toggle('gated',!!g);
-  if(g){v.innerHTML=gatePage(g);document.body.classList.remove('quiz-mode');PAGEDIR=0;SAMEPAGE=false;return}
+  if(g){document.getElementById('scrbar')?.remove();v.innerHTML=gatePage(g);document.body.classList.remove('quiz-mode');PAGEDIR=0;SAMEPAGE=false;return}
   const keepImgs={};if(keep)v.querySelectorAll('img[data-k]').forEach(im=>{if(im.complete&&im.naturalWidth)keepImgs[im.dataset.k]=im});
   v.innerHTML=String(PAGES[p](...parts.slice(1))).replace(/data-src="([^"]+)"/g,(m,k)=>{const u=IMGMEM[k.replace(/&amp;/g,'&')];const kk=k.replace(/&amp;/g,'&'),dm=IMGDIM[kk],wh=dm?` width="${dm[0]}" height="${dm[1]}"`:'';return u?`src="${u}" data-k="${k}"${wh}`:`${m} data-k="${k}"${wh}`});
   if(keep)v.querySelectorAll('img[data-k]').forEach(im=>{const o=keepImgs[im.dataset.k];if(o){o.className=im.className;im.replaceWith(o);delete keepImgs[im.dataset.k]}});
   if(AFTER[p])AFTER[p](...parts.slice(1));
+  try{SCR.setup()}catch(e){}
   hydrateImgs();
   if(PAGEDIR&&!keep){
     v.classList.remove('in-r','in-l','in-f','sub');v.style.transform='';v.style.opacity='';void v.offsetWidth;
@@ -1261,7 +1265,7 @@ function bsGo(sub,pg){const b=BS(sub);pg=Math.min(b.last,Math.max(b.first,+pg||b
 const INKT={pen:{n:'볼펜',w:2.2,a:1},pencil:{n:'연필',w:1.6,a:.8},hl:{n:'형광펜',w:16,a:.32},eraser:{n:'지우개'},hand:{n:'손'}};
 const INKC=['#1f1a17','#e3321d','#1f5fd6','#13a067','#ffd400'];
 const INKSV={
-  get(){try{return Object.assign({tool:'pen',color:'#1f1a17',hl:'#ffd400',pos:'right'},JSON.parse(localStorage.getItem('fx_ink')||'{}'))}catch(e){return {tool:'pen',color:'#1f1a17',hl:'#ffd400',pos:'right'}}},
+  get(){try{return Object.assign({tool:'pen',color:'#1f1a17',hl:'#ffd400',pos:'right',size:2},JSON.parse(localStorage.getItem('fx_ink')||'{}'))}catch(e){return {tool:'pen',color:'#1f1a17',hl:'#ffd400',pos:'right'}}},
   set(o){try{localStorage.setItem('fx_ink',JSON.stringify(Object.assign(INKSV.get(),o)))}catch(e){}}
 };
 const ISV={
@@ -1274,20 +1278,24 @@ const ISV={
   redo:'<svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.5 7A8 8 0 1 0 20 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   clear:'<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 };
-function inkBar(){
+const INKSZ=[0,.6,1,1.8];
+function inkBar(obj='INK',id='inkbar'){
   const o=INKSV.get(),cur=o.tool==='hl'?o.hl:o.color;
-  return `<div class="inkbar pos-${o.pos}" id="inkbar">
+  return `<div class="inkbar pos-${o.pos}" id="${id}" data-o="${obj}">
     <span class="ib-grip" title="꾹 눌러서 위치 이동"></span>
     ${['pen','pencil','hl','eraser','hand'].map(t=>`<button class="ib ${o.tool===t?'on':''}" data-t="${t}" onclick="inkTool('${t}')" title="${INKT[t].n}" aria-label="${INKT[t].n}">${ISV[t]}${t!=='eraser'&&t!=='hand'?`<i style="background:${t==='hl'?o.hl:o.color}"></i>`:''}</button>`).join('')}
     <span class="ib-sep"></span>
     ${INKC.map(c=>`<button class="ib-c ${c===cur?'on':''}" style="--c:${c}" onclick="inkColor('${c}')" aria-label="색"></button>`).join('')}
+    <button class="ib" onclick="inkSize()" title="굵기" aria-label="굵기"><span class="ib-sz" style="width:${3+o.size*4}px;height:${3+o.size*4}px;background:${cur}"></span></button>
     <span class="ib-sep"></span>
-    <button class="ib" onclick="INK.undo()" title="되돌리기" aria-label="되돌리기">${ISV.undo}</button>
-    <button class="ib" onclick="INK.redo()" title="다시 실행" aria-label="다시 실행">${ISV.redo}</button>
-    <button class="ib" onclick="INK.clearAll()" title="이 쪽 필기 모두 지우기" aria-label="모두 지우기">${ISV.clear}</button>
+    <button class="ib" onclick="${obj}.undo()" title="되돌리기" aria-label="되돌리기">${ISV.undo}</button>
+    <button class="ib" onclick="${obj}.redo()" title="다시 실행" aria-label="다시 실행">${ISV.redo}</button>
+    <button class="ib" onclick="${obj}.clearAll()" title="${obj==='INK'?'이 쪽':'이 문제'} 필기 모두 지우기" aria-label="모두 지우기">${ISV.clear}</button>
   </div>`;
 }
-function inkRefreshBar(){const b=document.getElementById('inkbar');if(!b)return;const t=document.createElement('div');t.innerHTML=inkBar();const nb=t.firstElementChild;b.replaceWith(nb);bindInkBar()}
+function inkRefreshBar(){[['inkbar','INK'],['scrbar','SCR']].forEach(([id,o])=>{const b=document.getElementById(id);if(!b)return;const t=document.createElement('div');t.innerHTML=inkBar(o,id);b.replaceWith(t.firstElementChild);bindInkBar(id)})}
+function inkSize(){const o=INKSV.get();INKSV.set({size:o.size>=3?1:o.size+1});inkRefreshBar()}
+// 획 하나 그리기(공용). 점 좌표×sx/sy, 굵기×k×획굵기
 function inkTool(t){INKSV.set({tool:t});inkRefreshBar()}
 function inkColor(c){const o=INKSV.get();if(o.tool==='hl')INKSV.set({hl:c});else INKSV.set({color:c,tool:o.tool==='eraser'||o.tool==='hand'?'pen':o.tool});inkRefreshBar()}
 const INK={key:'',strokes:[],undoS:[],redoS:[],cv:null,ctx:null,cur:null,
@@ -1301,20 +1309,24 @@ const INK={key:'',strokes:[],undoS:[],redoS:[],cv:null,ctx:null,cur:null,
   },
   fit(){const cv=this.cv,img=cv&&cv.previousElementSibling;if(!img||!img.clientWidth)return;const d=window.devicePixelRatio||1;cv.width=Math.round(img.clientWidth*d);cv.height=Math.round(img.clientHeight*d);cv.style.width=img.clientWidth+'px';cv.style.height=img.clientHeight+'px';this.redraw()},
   pt(e){const r=this.cv.getBoundingClientRect();return [Math.round((e.clientX-r.left)/r.width*10000),Math.round((e.clientY-r.top)/r.height*10000),Math.round((e.pressure||.5)*100)]},
-  drawStroke(s,from=0){
-    const [t,c,pts]=s,ctx=this.ctx,W=this.cv.width,H=this.cv.height,k=W/1000,T=INKT[t];if(!T)return;
+  drawStroke(s,from=0){const W=this.cv.width,H=this.cv.height;inkDraw(this.ctx,s,W/1e4,H/1e4,W/1000,from)},
+  _unused(){}
+};
+function inkDraw(ctx,s,sx,sy,k0,from=0){
+    const [t,c,pts]=s,k=k0*(INKSZ[s[3]]||1),T=INKT[t];if(!T)return;const W=sx,H=sy;
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=c;ctx.globalAlpha=T.a;
     if(t==='hl')ctx.globalCompositeOperation='multiply';
-    if(t==='hl'){ctx.lineWidth=T.w*k;ctx.beginPath();for(let i=0;i<pts.length;i+=3){const x=pts[i]/1e4*W,y=pts[i+1]/1e4*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+    if(t==='hl'){ctx.lineWidth=T.w*k;ctx.beginPath();for(let i=0;i<pts.length;i+=3){const x=pts[i]*W,y=pts[i+1]*H;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
     else{
-      if(pts.length===3){ctx.fillStyle=c;ctx.beginPath();ctx.arc(pts[0]/1e4*W,pts[1]/1e4*H,T.w*k*.6,0,7);ctx.fill()}
+      if(pts.length===3){ctx.fillStyle=c;ctx.beginPath();ctx.arc(pts[0]*W,pts[1]*H,T.w*k*.6,0,7);ctx.fill()}
       for(let i=Math.max(3,from);i<pts.length;i+=3){
         const p=pts[i+2]/100,w=t==='pencil'?T.w*k*(.45+p*.9):T.w*k*(.7+p*.6);
-        ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(pts[i-3]/1e4*W,pts[i-2]/1e4*H);ctx.lineTo(pts[i]/1e4*W,pts[i+1]/1e4*H);ctx.stroke();
+        ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(pts[i-3]*W,pts[i-2]*H);ctx.lineTo(pts[i]*W,pts[i+1]*H);ctx.stroke();
       }
     }
     ctx.restore();
-  },
+  }
+Object.assign(INK,{
   redraw(){if(!this.ctx)return;this.ctx.clearRect(0,0,this.cv.width,this.cv.height);this.strokes.forEach(s=>this.drawStroke(s));if(this.cur)this.drawStroke(this.cur)},
   persist(){S.ink=S.ink||{};if(this.strokes.length)S.ink[this.key]=this.strokes;else S.ink[this.key]=[];touch('i:'+this.key);save()},
   hit(p){const r=180;const out=[];this.strokes.forEach((s,i)=>{const q=s[2];for(let j=0;j<q.length;j+=3){if(Math.abs(q[j]-p[0])<r&&Math.abs(q[j+1]-p[1])<r*this.cv.width/this.cv.height){out.push(i);break}}});return out},
@@ -1331,12 +1343,12 @@ const INK={key:'',strokes:[],undoS:[],redoS:[],cv:null,ctx:null,cur:null,
       if(e.pointerType==='touch'||o.tool==='hand'||(e.pointerType==='mouse'&&e.button!==0))return;
       e.preventDefault();e.stopPropagation();cv.setPointerCapture(e.pointerId);
       if(o.tool==='eraser'){this.curErase=[];this.erasing=true;this.erase(this.pt(e));return}
-      this.cur=[o.tool,o.tool==='hl'?o.hl:o.color,this.pt(e)];this.drawStroke(this.cur);
+      this.cur=[o.tool,o.tool==='hl'?o.hl:o.color,this.pt(e),o.size];this.drawStroke(this.cur);
     });
     cv.addEventListener('pointermove',e=>{
-      if(this.erasing){(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>this.erase(this.pt(x)));return}
+      if(this.erasing){coal(e).forEach(x=>this.erase(this.pt(x)));return}
       if(!this.cur)return;e.preventDefault();
-      const n=this.cur[2].length;(e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(x=>{const p=this.pt(x),q=this.cur[2];if(Math.abs(p[0]-q[q.length-3])+Math.abs(p[1]-q[q.length-2])>=4)q.push(...p)});
+      const n=this.cur[2].length;coal(e).forEach(x=>{const p=this.pt(x),q=this.cur[2];if(Math.abs(p[0]-q[q.length-3])+Math.abs(p[1]-q[q.length-2])>=4)q.push(...p)});
       if(this.cur[0]==='hl')this.redraw();else this.drawStroke(this.cur,n);
     });
     const end=()=>{
@@ -1347,9 +1359,66 @@ const INK={key:'',strokes:[],undoS:[],redoS:[],cv:null,ctx:null,cur:null,
     let lastTap=0;
     cv.addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&INKSV.get().tool!=='hand')return;const t=Date.now();if(t-lastTap<320){BSV.zoom=!BSV.zoom;document.getElementById('bsv').classList.toggle('zoom',BSV.zoom);lastTap=0}else lastTap=t});
   }
+});
+/* ===== 문제 풀이 필기: 애플펜슬만(손가락·마우스는 그대로), 문제 넘기면 초기화 ===== */
+const coal=e=>{const l=e.getCoalescedEvents?e.getCoalescedEvents():null;return l&&l.length?l:[e]};
+const PENSEEN=()=>{try{return localStorage.getItem('fx_pen')==='1'}catch(e){return false}};
+const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bound:false,
+  keyNow(){const h=location.hash;const m=h.match(/^#quiz\/([^/]+)/);if(m){const s=S.sessions[m[1]];return s?`q:${s.id}:${s.idx}`:''}if(h==='#ox/run'&&OXS)return `o:${OXS.back}:${OXS.i}:${OXS.view==null?'':OXS.view}:${OXS.items.length}`;return ''},
+  setup(){
+    const v=$('#view'),k=this.keyNow();document.getElementById('scrbar')?.remove();this.bindOnce(v);
+    if(!k){this.key='';this.strokes=[];this.undoS=[];this.redoS=[];this.cv=null;return}
+    if(k!==this.key){this.key=k;this.strokes=[];this.undoS=[];this.redoS=[];this.cur=null}
+    const cv=document.createElement('canvas');cv.className='scr';v.appendChild(cv);this.cv=cv;this.ctx=cv.getContext('2d');this.fit();
+    if(PENSEEN())this.showBar();
+  },
+  showBar(){if(document.getElementById('scrbar')||!this.cv)return;const t=document.createElement('div');t.innerHTML=inkBar('SCR','scrbar');document.body.appendChild(t.firstElementChild);bindInkBar('scrbar')},
+  fit(){const cv=this.cv,v=$('#view');if(!cv||!cv.isConnected)return;const W=v.clientWidth,H=Math.max(v.scrollHeight,innerHeight),d=window.devicePixelRatio||1;
+    if(this.W&&W&&this.W!==W){const r=W/this.W;this.strokes.forEach(s=>{for(let i=0;i<s[2].length;i+=3){s[2][i]*=r;s[2][i+1]*=r}})}this.W=W;
+    if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);cv.style.width=W+'px';cv.style.height=H+'px'}this.redraw()},
+  pt(e){const r=$('#view').getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top,Math.round((e.pressure||.5)*100)]},
+  draw(s,from){const d=window.devicePixelRatio||1;inkDraw(this.ctx,s,d,d,d*1.1,from)},
+  redraw(){if(!this.ctx)return;this.ctx.clearRect(0,0,this.cv.width,this.cv.height);this.strokes.forEach(s=>this.draw(s));if(this.cur)this.draw(this.cur)},
+  hit(p){const out=[];this.strokes.forEach((s,i)=>{const q=s[2];for(let j=0;j<q.length;j+=3)if(Math.abs(q[j]-p[0])<14&&Math.abs(q[j+1]-p[1])<14){out.push(i);break}});return out},
+  erase(p){const ids=this.hit(p);if(!ids.length)return;this.curErase.push(...ids.sort((a,b)=>b-a).map(i=>({i,s:this.strokes.splice(i,1)[0]})));this.redraw()},
+  undo:INK.undo,redo:INK.redo,persist(){},
+  clearAll(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw()},
+  bindOnce(v){
+    if(this.bound)return;this.bound=true;
+    const live=()=>this.cv&&this.cv.isConnected&&INKSV.get().tool!=='hand';
+    const stylus=e=>{const t=e.touches&&e.touches[0];if(t&&t.touchType==='stylus'&&live()&&!(e.target.closest&&e.target.closest('.inkbar,.qbar')))e.preventDefault()};
+    v.addEventListener('touchstart',stylus,{passive:false});v.addEventListener('touchmove',stylus,{passive:false});
+    v.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='pen')return;
+      if(!PENSEEN()){try{localStorage.setItem('fx_pen','1')}catch(x){}this.showBar()}
+      if(!live()||e.target.closest('.inkbar,.qbar,.qmenu'))return;
+      e.preventDefault();e.stopPropagation();try{v.setPointerCapture(e.pointerId)}catch(x){}
+      const o=INKSV.get(),p=this.pt(e);this.down={t:Date.now(),x:e.clientX,y:e.clientY,el:e.target,far:false};
+      if(o.tool==='eraser'){this.curErase=[];this.erasing=true;this.erase(p);return}
+      this.cur=[o.tool,o.tool==='hl'?o.hl:o.color,p,o.size];this.draw(this.cur);
+    },true);
+    v.addEventListener('pointermove',e=>{
+      if(e.pointerType!=='pen'||!this.down)return;e.preventDefault();e.stopPropagation();
+      if(Math.abs(e.clientX-this.down.x)+Math.abs(e.clientY-this.down.y)>8)this.down.far=true;
+      if(this.erasing){coal(e).forEach(x=>this.erase(this.pt(x)));return}
+      if(!this.cur)return;const n=this.cur[2].length;
+      coal(e).forEach(x=>{const p=this.pt(x),q=this.cur[2];if(Math.abs(p[0]-q[q.length-3])+Math.abs(p[1]-q[q.length-2])>=1.5)q.push(...p)});
+      if(this.cur[0]==='hl')this.redraw();else this.draw(this.cur,n);
+    },true);
+    const end=e=>{
+      if(e.pointerType!=='pen'||!this.down)return;e.stopPropagation();const d=this.down;this.down=null;
+      // 펜으로 버튼을 톡 누른 경우는 필기 대신 누르기
+      const btn=!d.far&&Date.now()-d.t<350&&d.el.closest&&d.el.closest('button,a,summary,label,input,select,[onclick]');
+      if(this.erasing){this.erasing=false;if(this.curErase.length){this.undoS.push({t:'del',items:this.curErase});this.redoS=[]}}
+      else if(this.cur){const s=this.cur;this.cur=null;if(btn)this.redraw();else{this.strokes.push(s);this.undoS.push({t:'add',s});this.redoS=[];this.redraw()}}
+      if(btn&&e.type==='pointerup')setTimeout(()=>btn.click(),0);
+    };
+    v.addEventListener('pointerup',end,true);v.addEventListener('pointercancel',end,true);
+    new ResizeObserver(()=>this.fit()).observe(v);
+  }
 };
-function bindInkBar(){
-  const bar=document.getElementById('inkbar');if(!bar)return;
+function bindInkBar(id='inkbar'){
+  const bar=document.getElementById(id);if(!bar)return;
   let timer=null,drag=false,sx=0,sy=0,pid=null;
   bar.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;pid=e.pointerId;clearTimeout(timer);
     timer=setTimeout(()=>{drag=true;bar.classList.add('drag');try{bar.setPointerCapture(pid)}catch(x){}if(navigator.vibrate)navigator.vibrate(15)},450)});
@@ -2277,7 +2346,7 @@ function oxRun(){
     <div class="card" style="text-align:center"><b style="font-size:18px;color:${rec?(right?'var(--green)':'#d33'):'var(--mut,#888)'}">${rec?(right?'정답':'오답')+` · 내 답 ${p?'O':'X'}`:'기록 없음'} · 답 ${x.a?'O':'X'}</b>${oxExHTML(x)}
     <div style="display:flex;gap:8px;margin-top:12px"><button class="pill sm" style="flex:1;justify-content:center" ${V<=0?'disabled':''} onclick="oxView(${V-1})">${ic('back')} 이전 문제</button><button class="btn" style="flex:1" onclick="${V+1<S2.i?`oxView(${V+1})`:'oxBackCur()'}">${V+1<S2.i?'다음 문제':'지금 문제로'}</button></div></div>`;
   }
-  if(S2.i>=S2.items.length){const L=oxRoundList(S2.back),me=L.find(r=>r.t===S2.recT);return top+`<div class="card" style="text-align:center"><h4>${me?esc(me.lb)+' 완료':'완료'}</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}${S2.n?` <small style="font-size:18px">${Math.round(S2.ok*100/S2.n)}점</small>`:''}</p>${me&&me.d!=null?`<p style="margin:0 0 10px">직전 회독 대비${scDiff(me.d)}</p>`:''}<div style="display:flex;gap:8px"><button class="pill sm" style="flex:1;justify-content:center" onclick="oxView(${S2.items.length-1})">${ic('back')} 푼 문제 다시 보기</button><button class="btn" style="flex:1" onclick="backTo(OXS.back)">목록으로</button></div></div>`+oxRoundsCard(S2.back)}
+  if(S2.i>=S2.items.length){const L=oxRoundList(S2.back),me=L.find(r=>r.t===S2.recT);if(me&&me.ks)return top+`<div class="card" style="text-align:center"><h4>${esc(me.lb)} 완료</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}${S2.n?` <small style="font-size:18px">${Math.round(S2.ok*100/S2.n)}점</small>`:''}</p>${me.el?`<p class="muted" style="margin:0 0 6px">소요 ${fmtT(me.el)}</p>`:''}${me.d!=null?`<p style="margin:0 0 10px">직전 대비${scDiff(me.d)}</p>`:''}<button class="btn full" onclick="navReplace('#oxr/${enc(S2.back)}/${me.t}')">풀이 분석 보기<small>강별 결과 · 틀린 지문과 해설</small></button><div style="display:flex;gap:8px;margin-top:8px"><button class="pill sm" style="flex:1;justify-content:center" onclick="oxView(${S2.items.length-1})">${ic('back')} 푼 문제 다시 보기</button><button class="btn blue" style="flex:1" onclick="backTo(OXS.back)">목록으로</button></div></div>`;return top+`<div class="card" style="text-align:center"><h4>${me?esc(me.lb)+' 완료':'완료'}</h4><p style="font-size:28px;font-weight:800;margin:10px 0">${S2.ok} / ${S2.n}${S2.n?` <small style="font-size:18px">${Math.round(S2.ok*100/S2.n)}점</small>`:''}</p>${me&&me.d!=null?`<p style="margin:0 0 10px">직전 회독 대비${scDiff(me.d)}</p>`:''}<div style="display:flex;gap:8px"><button class="pill sm" style="flex:1;justify-content:center" onclick="oxView(${S2.items.length-1})">${ic('back')} 푼 문제 다시 보기</button><button class="btn" style="flex:1" onclick="backTo(OXS.back)">목록으로</button></div></div>`+oxRoundsCard(S2.back)}
   const x=S2.items[S2.i],p=S2.picked,done=p!=null,right=done&&(p===x.a);
   const sw=S2.sw?`<span class="qtimer ${done?'done':''}" id="oxsw">${ic('timer')}<span>${fmtT(done?S2.dt:Math.round((Date.now()-S2.t0)/1000))}</span></span>`:'';
   return top+`${S2.i>0?`<div style="margin:0 0 8px"><button class="pill sm" onclick="oxView(${S2.i-1})">${ic('back')} 이전 문제 보기</button></div>`:''}<div class="card ox-q">${sw}<div class="muted" style="font-size:13px;margin-bottom:8px">${esc(x.chn||groupName('chapter',x.ch))}${x.y?` · ${esc(x.y)}`:''}</div><p style="font-size:17px;line-height:1.65;margin:0">${esc(x.s)}</p>${x.img?`<details class="sox-orig"><summary>원문 이미지</summary><div class="sox-b" onclick="this.classList.toggle('big')"><img class="qimg bk" data-src="${esc(x.img)}" alt="원문"></div></details>`:''}</div>
@@ -2290,26 +2359,41 @@ function oxView(v){if(!OXS)return;if(OXS.view==null&&OXS.sw&&OXS.picked==null)OX
 function oxBackCur(){if(!OXS)return;OXS.view=null;if(OXS.pausedEl!=null){OXS.t0=Date.now()-OXS.pausedEl;OXS.pausedEl=null}rerender();scrollTo(0,0)}
 const OXRK='fx_oxrun';
 const oxRk=(back,m)=>back+(m&&m!=='seq'?'~'+m:'');
-const OXM={seq:'순서대로',rnd:'랜덤',wrong:'틀린 것'};
+const OXM={seq:'순서대로',rnd:'전체 랜덤',rn:'랜덤 뽑기',wrong:'틀린 것'};
 function oxPoolOf(back){return back==='#sox'?soxPool():oxPool().filter(x=>{const sub=back.split('/')[1]||'';return !sub||x.sub===sub})}
-function oxBegin(items,back,mode,sw){OXS={items,i:0,ok:0,n:0,picked:null,back,mode,rk:oxRk(back,mode),ans:[],sw:sw?1:0,t0:Date.now(),dt:null,full:items.length===oxPoolOf(back).length};oxSave();location.hash='ox/run'}
-function oxSave(){if(!OXS)return;const k=OXS.rk||OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,sw:OXS.sw||0,t:now(),m:OXS.mode||'seq',f:OXS.full?1:0,rt:OXS.recT||0,a:OXS.items.map((x,j)=>OXS.ans&&OXS.ans[j]!=null?OXS.ans[j]:'-').join('').replace(/-+$/,'')};touch('x:'+k);save()}
+function oxBegin(items,back,mode,sw){OXS={items,i:0,ok:0,n:0,tt:0,picked:null,back,mode,rk:oxRk(back,mode),ans:[],sw:sw?1:0,t0:Date.now(),dt:null,full:items.length===oxPoolOf(back).length};oxSave();location.hash='ox/run'}
+function oxSave(){if(!OXS)return;const k=OXS.rk||OXS.back;if(OXS.i>=OXS.items.length)delete S.oxrun[k];else S.oxrun[k]={ks:OXS.items.map(x=>x.k),i:OXS.i+(OXS.picked!=null?1:0),ok:OXS.ok,n:OXS.n,tt:OXS.tt||0,sw:OXS.sw||0,t:now(),m:OXS.mode||'seq',f:OXS.full?1:0,rt:OXS.recT||0,a:OXS.items.map((x,j)=>OXS.ans&&OXS.ans[j]!=null?OXS.ans[j]:'-').join('').replace(/-+$/,'')};touch('x:'+k);save()}
 // 회독 기록: 한 바퀴 끝날 때마다 점수 저장(순서대로·랜덤), 전체 범위면 N회독으로 셈
-function oxRecord(){if(!OXS||OXS.mode==='wrong'||OXS.recT)return;const t=now(),key='ox:'+OXS.rk;(S.rounds[key]=S.rounds[key]||[]).push({t,ok:OXS.ok,n:OXS.n,score:OXS.n?Math.round(OXS.ok*100/OXS.n):0,len:OXS.items.length,full:OXS.full?1:0,m:OXS.mode});OXS.recT=t}
+function oxRecord(){if(!OXS||OXS.mode==='wrong'||OXS.recT)return;const t=now(),key='ox:'+OXS.rk;(S.rounds[key]=S.rounds[key]||[]).push({t,ok:OXS.ok,n:OXS.n,score:OXS.n?Math.round(OXS.ok*100/OXS.n):0,len:OXS.items.length,full:OXS.full?1:0,m:OXS.mode,el:OXS.tt||0,ks:OXS.items.map(x=>x.k),a:OXS.items.map((x,j)=>OXS.ans[j]==null?'-':OXS.ans[j]).join('')});OXS.recT=t}
 function oxUnrecord(){if(!OXS||!OXS.recT)return;const key='ox:'+OXS.rk;if(S.rounds[key])S.rounds[key]=S.rounds[key].filter(r=>r.t!==OXS.recT);OXS.recT=0}
-function oxRoundList(back){let c=0,prev=null;return ['seq','rnd'].flatMap(m=>S.rounds['ox:'+oxRk(back,m)]||[]).sort((a,b)=>a.t-b.t).map(r=>{const o={...r};if(r.full){o.lb=`${++c}회독`;o.d=prev==null?null:r.score-prev;prev=r.score}else{o.lb=`부분 ${r.len}지문`;o.d=null}return o})}
-function oxRoundsCard(back){const L=oxRoundList(back);if(!L.length)return '';return `<div class="card"><h4>회독 기록</h4><div style="display:flex;flex-wrap:wrap;gap:6px">${L.map(r=>`<span class="kw">${r.lb} <b>${r.score}점</b> <small class="muted">${r.ok}/${r.n} · ${OXM[r.m]||''} · ${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small>${scDiff(r.d)}</span>`).join('')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">전체 지문을 한 바퀴 끝내면 회독 점수가 쌓이고, 직전 회독과 비교해 보여줍니다</p></div>`}
-function oxResumeBtn(back){return ['seq','rnd','wrong'].map(m=>{const rk=oxRk(back,m),r=S.oxrun[rk]||(m==='seq'?LS.get(OXRK,{})[rk]:null);if(!r||r.i>=r.ks.length)return '';return `<div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn" style="flex:1" onclick="oxResume('${rk}')">${r.m?OXM[r.m]+' ':''}이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button><button class="pill sm r" style="flex:none" onclick="oxResumeReset('${rk}')">${ic('refresh')} 초기화</button></div>`}).join('')}
+function oxRoundList(back){let c=0,prev=null,rc=0,rp=null;return ['seq','rnd','rn'].flatMap(m=>S.rounds['ox:'+oxRk(back,m)]||[]).sort((a,b)=>a.t-b.t).map(r=>{const o={...r};if(r.m==='rn'){o.lb=`랜덤 ${++rc}회 · ${r.len}지문`;o.d=rp==null?null:r.score-rp;rp=r.score}else if(r.full){o.lb=`${++c}회독`;o.d=prev==null?null:r.score-prev;prev=r.score}else{o.lb=`부분 ${r.len}지문`;o.d=null}return o})}
+function oxRoundsCard(back,cur){const L=oxRoundList(back);if(!L.length)return '';return `<div class="card"><h4>풀이 기록 <span class="muted" style="font-weight:500;font-size:13px">누르면 그때 분석</span></h4><div class="rchips">${L.slice().reverse().map(r=>`<button class="kw rchip ${r.t===cur?'on':''}" onclick="oxROpen('${back}',${r.t})">${esc(r.lb)} <b>${r.score}점</b>${scDiff(r.d)}<small>${r.ok}/${r.n}${r.el?' · '+fmtT(r.el):''} · ${OXM[r.m]||''} · ${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small></button>`).join('')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">전체를 한 바퀴 돌면 회독, 랜덤 뽑기는 회차로 쌓이고 직전 기록과 비교합니다</p></div>`}
+function oxRFind(back,t){for(const m of ['seq','rnd','rn']){const r=(S.rounds['ox:'+oxRk(back,m)]||[]).find(x=>x.t===+t);if(r)return r}return null}
+function oxROpen(back,t){const r=oxRFind(back,t);if(!r||!r.ks){appAlert('이 기록은 문제별 답이 남아 있지 않아 분석을 볼 수 없습니다.\n이번 버전부터 푼 기록은 분석을 볼 수 있습니다.');return}location.hash=`oxr/${enc(back)}/${t}`}
+// OX 풀이 분석: 점수·시간·강별 정답률·틀린 지문
+PAGES.oxr=(back,t)=>{
+  const r=oxRFind(back,t),L=oxRoundList(back),me=L.find(x=>x.t===+t);
+  let h=hero(topBar(me?`${me.lb} 분석`:'OX 분석',{backHref:back})+(r?`<div class="score"><b>${r.score}점</b><span>${r.n}지문 중 ${r.ok}개 정답${r.el?` · 소요 ${fmtT(r.el)} · 지문당 ${Math.round(r.el/Math.max(1,r.n))}초`:''}${me&&me.d!=null?` · 직전 대비 ${me.d>0?'+':''}${me.d}`:''}</span></div>`:''),'slim');
+  if(!r||!r.ks)return h+'<p class="empty">분석할 기록이 없습니다</p>';
+  const m=new Map(oxPoolOf(back).map(x=>[x.k,x])),rows=r.ks.map((k,j)=>({x:m.get(k),a:r.a[j]})).filter(o=>o.x&&o.a!=='-'&&o.a!=null).map(o=>({...o,p:+o.a,ok:+o.a===o.x.a}));
+  const nm=ch=>back==='#sox'?codeName(ch):groupName('chapter',ch),by=new Map();rows.forEach(o=>{const g=by.get(o.x.ch)||by.set(o.x.ch,{ch:o.x.ch,n:0,w:[]}).get(o.x.ch);g.n++;if(!o.ok)g.w.push(o)});
+  const gs=[...by.values()],wr=rows.filter(o=>!o.ok);
+  h+=`<div class="card"><h4>${back==='#sox'?'강별':'단원별'} 결과</h4>${gs.map(g=>`<div class="wk"><span>${esc(nm(g.ch))}</span><span>${g.w.length?`<b>${g.w.length}</b> 틀림 · `:''}${g.n-g.w.length}/${g.n} 정답</span></div>`).join('')}</div>`;
+  h+=`<div class="card"><h4>틀린 지문 ${wr.length?`<span class="badge">${wr.length}</span>`:''}</h4>${wr.length?gs.filter(g=>g.w.length).sort((a,b)=>b.w.length-a.w.length).map(g=>`<details class="gw" open><summary><b>${esc(nm(g.ch))}</b><span>${g.n}지문 중 <b>${g.w.length}</b></span></summary>${g.w.map(o=>`<details class="oxw"><summary><span>${esc(o.x.s)}</span><em>내 답 <i>${o.p?'O':'X'}</i> · 답 <b>${o.x.a?'O':'X'}</b></em></summary>${o.x.chn?`<div class="muted" style="font-size:12px;margin:4px 0">${esc(o.x.chn)}</div>`:''}${oxExHTML(o.x)||'<p class="muted" style="font-size:13px">등록된 해설이 없습니다</p>'}</details>`).join('')}</details>`).join('')+`<button class="btn red full" style="margin-top:12px" onclick="oxRetryWrong('${back}',${r.t})">틀린 지문만 다시 풀기<small>${wr.length}지문</small></button>`:'<p class="muted" style="margin:0">모두 맞혔어요!</p>'}<p class="muted" style="font-size:12.5px;margin:10px 0 0">지문을 누르면 해설이 열립니다</p></div>`;
+  return h+oxRoundsCard(back,r.t);
+};
+function oxRetryWrong(back,t){const r=oxRFind(back,t);if(!r)return;const m=new Map(oxPoolOf(back).map(x=>[x.k,x]));const it=r.ks.map((k,j)=>[m.get(k),r.a[j]]).filter(([x,a])=>x&&a!=='-'&&+a!==x.a).map(([x])=>x);if(it.length)oxBegin(it,back,'wrong',back==='#sox'?1:0)}
+function oxResumeBtn(back){return ['seq','rnd','rn','wrong'].map(m=>{const rk=oxRk(back,m),r=S.oxrun[rk]||(m==='seq'?LS.get(OXRK,{})[rk]:null);if(!r||r.i>=r.ks.length)return '';return `<div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn" style="flex:1" onclick="oxResume('${rk}')">${r.m?OXM[r.m]+' ':''}이어 풀기 · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</button><button class="pill sm r" style="flex:none" onclick="oxResumeReset('${rk}')">${ic('refresh')} 초기화</button></div>`}).join('')}
 async function oxRecReset(back){const ks=oxPoolOf(back).map(x=>x.k).filter(k=>S.ox[k]);
   if(!await appConfirm(`이 목록에서 푼 ${ks.length}지문의 O/X 기록과 이어풀기 위치를 지웁니다.`+'\n회독 점수 기록은 남습니다. 되돌릴 수 없습니다.',{title:'풀이 초기화',ok:'지우기',danger:true}))return;
-  ks.forEach(k=>{delete S.ox[k];touch('o:'+k)});const all=LS.get(OXRK,{});['seq','rnd','wrong'].forEach(m=>{const rk=oxRk(back,m);delete S.oxrun[rk];touch('x:'+rk);delete all[rk]});LS.set(OXRK,all);save();rerender()}
+  ks.forEach(k=>{delete S.ox[k];touch('o:'+k)});const all=LS.get(OXRK,{});['seq','rnd','rn','wrong'].forEach(m=>{const rk=oxRk(back,m);delete S.oxrun[rk];touch('x:'+rk);delete all[rk]});LS.set(OXRK,all);save();rerender()}
 async function oxResumeReset(back){if(!await appConfirm('이어 풀던 위치를 지웁니다.\nO/X 정답·오답 기록은 그대로 남습니다.',{title:'이어풀기 초기화',ok:'지우기',danger:true}))return;delete S.oxrun[back];touch('x:'+back);const all=LS.get(OXRK,{});delete all[back];LS.set(OXRK,all);save();rerender()}
 function oxResume(rk){const r=S.oxrun[rk]||LS.get(OXRK,{})[rk];if(!r)return;const back=rk.split('~')[0],m=new Map(oxPoolOf(back).map(x=>[x.k,x])),A=r.a||'';
   const items=[],ans=[];let i=0;r.ks.forEach((k,j)=>{const x=m.get(k);if(!x)return;items.push(x);ans.push(A[j]==='1'?1:A[j]==='0'?0:null);if(j<r.i)i++});if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
-  OXS={items,i:Math.min(i,items.length),ok:r.ok,n:r.n,picked:null,back,mode:r.m||'seq',rk,ans,sw:r.sw,t0:Date.now(),dt:null,full:r.f!=null?!!r.f:items.length===m.size,recT:r.rt||0};location.hash='ox/run'}
-function oxPick(a){const x=OXS.items[OXS.i];if(!x||OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw)OXS.dt=Math.round((Date.now()-OXS.t0)/1000);const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;(OXS.ans=OXS.ans||[])[OXS.i]=a;if(OXS.i===OXS.items.length-1)oxRecord();S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
+  OXS={items,i:Math.min(i,items.length),ok:r.ok,n:r.n,tt:r.tt||0,picked:null,back,mode:r.m||'seq',rk,ans,sw:r.sw,t0:Date.now(),dt:null,full:r.f!=null?!!r.f:items.length===m.size,recT:r.rt||0};location.hash='ox/run'}
+function oxPick(a){const x=OXS.items[OXS.i];if(!x||OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw){OXS.dt=Math.round((Date.now()-OXS.t0)/1000);OXS.tt=(OXS.tt||0)+OXS.dt}const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;(OXS.ans=OXS.ans||[])[OXS.i]=a;if(OXS.i===OXS.items.length-1)oxRecord();S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
 function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}),120)}
-function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.ans)OXS.ans[OXS.i]=null;oxUnrecord();if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
+function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;if(OXS.dt)OXS.tt=Math.max(0,(OXS.tt||0)-OXS.dt);const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.ans)OXS.ans[OXS.i]=null;oxUnrecord();if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxKbd(e){
   const k=e.key,done=OXS.picked!=null;
   if(OXS.view!=null){e.preventDefault();if(k==='ArrowLeft'||k==='ArrowUp')oxView(OXS.view-1);else if(k==='ArrowRight'||k==='ArrowDown'||k==='Enter'){if(OXS.view+1<OXS.i)oxView(OXS.view+1);else oxBackCur()}else if(k==='Escape')oxBackCur();return true}
@@ -2346,13 +2430,17 @@ PAGES.sox=()=>{
   const cnt=it=>{const d=it.filter(x=>oxSt(x.k)).length,w=it.filter(x=>oxSt(x.k)&&!oxSt(x.k).ok).length;return{n:it.length,d,w}};
   const c=cnt(pool);
   h+=intro('소방청 빈출 OX','소방 공채·간부·승진 행정법 기출 지문 · 풀고 나면 핵심 근거가 해설로 나옵니다',`${c.n}지문 · 푼 ${c.d} · 틀린 ${c.w}`)
-    +`<div class="card">${oxResumeBtn('#sox')}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="soxStart('','all',1)">순서대로</button><button class="btn" style="flex:1" onclick="soxStart('','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="soxStart('','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#sox')">${ic('refresh')} 풀이 초기화</button></div></div>`+oxRoundsCard('#sox');
+    +`<div class="card">${oxResumeBtn('#sox')}<div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="flex:1" onclick="soxStart('','all',1)">순서대로</button><button class="btn" style="flex:1" onclick="soxStart('','all')">전체 랜덤</button><button class="btn" style="flex:1" onclick="soxStart('','wrong')">틀린 것</button><button class="pill sm r" style="flex:none" onclick="oxRecReset('#sox')">${ic('refresh')} 풀이 초기화</button></div>
+    <div class="soxn"><span>랜덤 뽑기<small>강별 비율대로 · 안 푼 지문부터</small></span>${[20,50,100].map(n=>`<button class="pill sm" onclick="soxStart('','all',0,${n})">${n}지문</button>`).join('')}</div></div>`+oxRoundsCard('#sox');
   const chs=uniq(pool.map(x=>x.ch));
   h+=`<div class="subhead">강별</div>`+chs.map(ch=>{const it=pool.filter(x=>x.ch===ch),cc=cnt(it);
     return `<div class="card ox-ch"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${esc(codeName(ch))}</b><br><small class="muted">${cc.n}지문 · 푼 ${cc.d}${cc.w?` · 틀린 ${cc.w}`:''}</small></div><button class="pill sm" onclick="soxStart('${esc(ch)}','all',1)">풀기</button>${cc.w?`<button class="pill sm r" onclick="soxStart('${esc(ch)}','wrong',1)">틀린 것</button>`:''}</div></div>`}).join('');
   return h;
 };
-function soxStart(ch,f,ord){
+// 강별 지문 수 비율로 n개, 강 안에서는 안 푼 것 → 오래전에 푼 것 순
+function soxPickN(pool,n){const by={};pool.forEach(x=>(by[x.ch]=by[x.ch]||[]).push(x));const q=splitBy(Math.min(n,pool.length),Object.fromEntries(Object.entries(by).map(([k,v])=>[k,v.length])));let out=[];Object.entries(by).forEach(([k,v])=>{out=out.concat(shuffle([...v]).sort((a,b)=>(S.ox[a.k]?1:0)-(S.ox[b.k]?1:0)||((S.ox[a.k]||{}).t||0)-((S.ox[b.k]||{}).t||0)).slice(0,q[k]||0))});return shuffle(out)}
+function soxStart(ch,f,ord,n){
+  if(n){oxBegin(soxPickN(soxPool(),n),'#sox','rn',1);return}
   const pool=soxPool(),chs=uniq(pool.map(x=>x.ch)),ci=ch?chs.indexOf(ch):0;
   let it=f==='wrong'?pool.filter(x=>!ch||x.ch===ch):pool.filter(x=>chs.indexOf(x.ch)>=ci);
   it=oxFilter(it,f);
@@ -2448,7 +2536,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v60 · 12월 18일';
+const APP_VER='v61 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
