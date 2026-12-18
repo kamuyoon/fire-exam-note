@@ -1198,7 +1198,7 @@ PAGES.random=()=>{
     <div class="opts"><label><input type="checkbox" ${RND.exam?'checked':''} onchange="rndSet('exam',this.checked)">실전 모드 (마지막에 채점)</label><label><input type="checkbox" ${RND.timer?'checked':''} onchange="rndSet('timer',this.checked)">시간 제한 (문항당 1분)</label></div>
     <button class="btn full" style="margin-top:12px" onclick="startRandom()" ${pool.length?'':'disabled'}>섞어서 풀기<small>후보 ${pool.length}문항 중 ${Math.min(RND.n,pool.length)}문항</small></button></div>`;
   const rl=S.rounds.rnd||[],rw=groupQs('rndwrong','all').length;
-  if(rl.length)h+=`<div class="card"><h4>지난 랜덤 풀이 <span class="muted" style="font-weight:500;font-size:13px">누르면 그때 분석</span></h4><div class="rchips">${roundChips('rnd').split('</button>').filter(Boolean).reverse().slice(0,20).map(x=>x+'</button>').join('')}</div><a class="btn red full" style="margin-top:12px" href="#group/rndwrong/all">랜덤 오답 모아 보기<small>${rw}문항 · 어디서 틀렸는지 단원별로</small></a></div>`;
+  if(rl.length)h+=`<div class="card"><h4>지난 랜덤 풀이 <span class="muted" style="font-weight:500;font-size:13px">누르면 그때 분석</span></h4><div class="rchips">${roundChips('rnd').split('</button>').filter(Boolean).reverse().slice(0,20).map(x=>x+'</button>').join('')}</div><button class="btn red full" style="margin-top:12px" onclick="location.hash='group/rndwrong/all'">랜덤 오답 모아 보기<small>${rw}문항 · 어디서 틀렸는지 단원별로</small></button></div>`;
   return h;
 };
 // 최근 공채 3회차의 영역별 출제 비율(과목별)
@@ -2146,7 +2146,7 @@ PAGES.result=sid=>{
   if(rk==='rnd'){
     const subs=uniq(rows.filter(r=>r.q).map(r=>r.q.subject));
     if(subs.length>1)h+=`<div class="card"><h4>과목별 점수</h4>${subs.map(sb=>{const rr=rows.filter(r=>r.q&&r.q.subject===sb),o=rr.filter(r=>r.ok).length;return `<a class="wk" href="#stats/focus/${sb}"><span>${esc(subjName(sb))}</span><span><b>${Math.round(o*100/rr.length)}점</b> · ${o}/${rr.length}</span></a>`}).join('')}</div>`;
-    h+=`<div class="card"><h4>랜덤 풀이 기록</h4><div class="rchips">${roundChips('rnd',s.rt,1)}</div><a class="btn red full" style="margin-top:12px" href="#group/rndwrong/all">랜덤 오답 모아 보기<small>지금까지 랜덤에서 틀린 문제 · 단원별</small></a></div>`;
+    h+=`<div class="card"><h4>랜덤 풀이 기록</h4><div class="rchips">${roundChips('rnd',s.rt,1)}</div><button class="btn red full" style="margin-top:12px" onclick="location.hash='group/rndwrong/all'">랜덤 오답 모아 보기<small>지금까지 랜덤에서 틀린 문제 · 단원별</small></button></div>`;
   }
   else if(rl&&rl.length)h+=`<div class="card"><h4>${rn?`${rn}회독 분석`:'회독 기록'}${rn>1?` <span style="font-weight:500;font-size:13px">직전 대비${scDiff(rsc(rl[rn-1])-rsc(rl[rn-2]))}</span>`:''}</h4><div class="rchips">${roundChips(rk,s.rt,1)}</div>${s.old?'<p class="muted" style="font-size:12px;margin:8px 0 0">예전 회독이라 소요 시간은 남아 있지 않습니다</p>':''}</div>`;
   h+=`<div class="card"><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn red" onclick="retryWrong('${sid}')" ${wrong.length?'':'disabled'}>틀린 문제 다시 풀기<small>${wrong.length}문항</small></button><button class="btn" onclick="qjump('${sid}',0);location.hash='quiz/${sid}'">해설 보기<small>처음부터</small></button></div><button class="btn blue full" style="margin-top:8px" onclick="location.hash='${homeHref}'">${homeLabel}</button></div>`;
@@ -2576,7 +2576,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v63 · 12월 18일';
+const APP_VER='v64 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
