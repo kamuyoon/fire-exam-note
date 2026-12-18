@@ -1074,7 +1074,7 @@ window.addEventListener('hashchange',()=>{
   const v=document.getElementById('view');
   let x0=0,y0=0,dx=0,on=false,lock=null,moved=false,nb=null;
   const neighbors=()=>{
-    if(pageOf(location.hash)==='quiz')return null;
+    if(pageOf(location.hash)==='quiz'||zoomPage())return null;
     const bar=v.querySelector('.tabs')||v.querySelector('.pills');if(!bar)return null;
     const items=[...bar.querySelectorAll('a')],i=items.findIndex(a=>a.classList.contains('on'));if(i<0)return null;
     return{prev:items[i-1]&&items[i-1].getAttribute('href'),next:items[i+1]&&items[i+1].getAttribute('href')};
@@ -1661,7 +1661,7 @@ function unitHTML(chap,sec){
   return `<div class="unit"><a class="un" href="#group/chapter/${enc(chap)}">${esc(codeName(chap))}</a>${sec?`<a class="pill sm sky" href="#group/section/${enc(sec)}">${esc(codeName(sec))} ${ic('open')}</a>`:''}</div>`;
 }
 const tagsHTML=q=>q.keywords.length?`<div class="tags">${q.keywords.map(k=>`<a href="#group/keyword/${enc(k)}">#${esc(k)}</a>`).join('')}</div>`:'';
-AFTER.quiz=sid=>{growAll();bindSwipe(sid);preloadNear(sid);
+AFTER.quiz=sid=>{growAll();preloadNear(sid);
   if(QV.toExp){QV.toExp=false;setTimeout(()=>{const v=document.querySelector('.qwrap .verdict');if(v)smoothTo(v.getBoundingClientRect().top+scrollY-110)},160)}const hl=document.querySelector('.crow.hl,.cnum .hl');if(hl&&QV.kb)setTimeout(()=>{const r=hl.getBoundingClientRect(),bot=innerHeight-(document.querySelector('.qbar')?.offsetHeight||90)-16,top=90;if(r.bottom>bot)smoothTo(scrollY+r.bottom-bot);else if(r.top<top)smoothTo(scrollY+r.top-top)},0);const c=document.querySelector('.qn.cur');if(c)c.parentNode.scrollLeft=c.offsetLeft-c.parentNode.clientWidth/2+c.clientWidth/2};
 function qbar(s){
   const last=s.idx>=s.ids.length-1;
@@ -2598,7 +2598,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v65 · 12월 18일';
+const APP_VER='v66 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
