@@ -589,6 +589,9 @@ html,body{background:#e9e3da}
 #view{position:relative}canvas.scr{position:absolute;left:0;top:0;pointer-events:none;z-index:15}.ib-sz{display:block;border-radius:50%}
 .soxn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}.soxn>span{flex:1;font-weight:700;font-size:14.5px;min-width:120px}.soxn small{display:block;font-weight:500;color:var(--sub);font-size:12px}
 .oxw{background:#faf7f2;border-radius:12px;padding:0 12px;margin-bottom:6px}.oxw>summary{display:flex;gap:10px;justify-content:space-between;padding:10px 0;cursor:pointer;list-style:none;font-size:14px;line-height:1.5}.oxw>summary::-webkit-details-marker{display:none}.oxw>summary em{flex:none;font-style:normal;font-size:13px;white-space:nowrap}.oxw>summary i{font-style:normal;color:var(--red);font-weight:700}.oxw>summary b{color:var(--green)}.oxw[open]{padding-bottom:10px}
+.rm-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #efe9e1}.rm-row:first-of-type{border-top:0}.rm-row>div{flex:1;min-width:0}.rm-row b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rm-row small{color:#8a7f75;font-size:12.5px}.rm-row .pill{flex:none}
+.rm-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rm-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e6ddd3;border-radius:10px;padding:5px 4px 5px 10px;font-size:13px;background:#fff}.rm-chip b{font-weight:700}.rm-chip small{color:#8a7f75}.rm-chip button{border:0;background:#f4efe9;border-radius:7px;width:24px;height:24px;font:700 14px/1 inherit;color:#c2410c;cursor:pointer}
+.h4-more{float:right;font-size:13px;font-weight:600;color:var(--fire,#e8590c)}.qpause{text-align:center;padding:40px 18px}.qpause h3{margin:0 0 6px;font-size:22px}.qpause p{color:#8a7f75;margin:0 0 18px}
 .zw{position:relative;transform-origin:0 0;will-change:auto}body:has(.zw.zoomed) #view>.hero{position:relative;z-index:8}body:has(.zw.zoomed) #view>.qstrip{z-index:9}#view:has(.zw.zoomed){overflow-x:clip}.zw.zoomed{will-change:transform}
 #qzb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:70;border:0;border-radius:999px;padding:8px 14px;background:rgba(26,20,18,.86);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 .qm-ed{margin-left:auto;border:0;background:none;color:var(--sub);font-size:12px;padding:2px 6px}.qm-ed+.qm-del{margin-left:0}.qm-edit{margin-top:6px}.qm-edit textarea{min-height:60px;background:#fff}.qm-eb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
@@ -803,7 +806,7 @@ function mergeState(a,b){
   });
   uniq([...Object.keys(a.rounds),...Object.keys(b.rounds)]).forEach(k=>{
     const cut=Math.max(RA,r.resetAt['rd:'+k]||0),m=new Map();
-    [...(a.rounds[k]||[]),...(b.rounds[k]||[])].forEach(x=>{const c=m.get(x.t);if(x.t>cut&&!(c&&c.a&&!x.a))m.set(x.t,x)});
+    [...(a.rounds[k]||[]),...(b.rounds[k]||[])].forEach(x=>{const c=m.get(x.t);if(x.t>cut&&!r.del['rd:'+k+':'+x.t]&&!(c&&c.a&&!x.a))m.set(x.t,x)});
     const arr=[...m.values()].sort((x,y)=>x.t-y.t);if(arr.length)r.rounds[k]=arr;
   });
   [a.sessions,b.sessions].forEach(o=>Object.values(o).forEach(s=>{if(r.del[s.id]||s.updated<RA)return;const c=r.sessions[s.id];if(!c||s.updated>c.updated)r.sessions[s.id]=s}));
@@ -1024,7 +1027,7 @@ const scDiff=d=>d==null?'':d>0?` <b style="color:var(--green)">+${d}</b>`:d<0?` 
 
 /* ================= router ================= */
 const PAGES={},AFTER={};
-const TABMAP={wview:'wrong',sox:'home',ox:'home',checks:'home',home:'home',memo:'home',summary:'home',freq:'home',omr:'home',rounds:'home',toc:'settings',solve:'solve',pick:'solve',group:'solve',result:'solve',wrong:'wrong',stats:'stats',settings:'settings'};
+const TABMAP={records:'settings',wview:'wrong',sox:'home',ox:'home',checks:'home',home:'home',memo:'home',summary:'home',freq:'home',omr:'home',rounds:'home',toc:'settings',solve:'solve',pick:'solve',group:'solve',result:'solve',wrong:'wrong',stats:'stats',settings:'settings'};
 function render(keep){
   const raw=location.hash.slice(1)||'home';
   const parts=raw.split('/').map(x=>{try{return decodeURIComponent(x)}catch(e){return x}});
@@ -1197,8 +1200,10 @@ PAGES.random=()=>{
     <div class="rrow"><span>문항 수</span><div class="row-btns">${[10,20,25,50,100].map(n=>opt('n',n,n+'문항')).join('')}</div></div>
     <div class="opts"><label><input type="checkbox" ${RND.exam?'checked':''} onchange="rndSet('exam',this.checked)">실전 모드 (마지막에 채점)</label><label><input type="checkbox" ${RND.timer?'checked':''} onchange="rndSet('timer',this.checked)">시간 제한 (문항당 1분)</label></div>
     <button class="btn full" style="margin-top:12px" onclick="startRandom()" ${pool.length?'':'disabled'}>섞어서 풀기<small>후보 ${pool.length}문항 중 ${Math.min(RND.n,pool.length)}문항</small></button></div>`;
+  const rlv=liveSessions().filter(x=>x.kind==='random');
+  if(rlv.length)h+=`<div class="card"><h4>풀다 만 랜덤</h4>${rlv.map(x=>`<div class="rm-row"><div><b>${esc(x.short||x.title)}</b><small>${answered(x)}/${x.ids.length} 풀이${x.lim?` · 남은 시간 ${fmtT(x.lim-(x.el||0))}${x.pause?' (정지)':''}`:''}</small></div><button class="pill sm r" onclick="recDelSess('${x.id}')">삭제</button><a class="pill sm b" href="#quiz/${x.id}">이어풀기</a></div>`).join('')}</div>`;
   const rl=S.rounds.rnd||[],rw=groupQs('rndwrong','all').length;
-  if(rl.length)h+=`<div class="card"><h4>지난 랜덤 풀이 <span class="muted" style="font-weight:500;font-size:13px">누르면 그때 분석</span></h4><div class="rchips">${roundChips('rnd').split('</button>').filter(Boolean).reverse().slice(0,20).map(x=>x+'</button>').join('')}</div><button class="btn red full" style="margin-top:12px" onclick="location.hash='group/rndwrong/all'">랜덤 오답 모아 보기<small>${rw}문항 · 어디서 틀렸는지 단원별로</small></button></div>`;
+  if(rl.length)h+=`<div class="card"><h4>지난 랜덤 풀이 <span class="muted" style="font-weight:500;font-size:13px">누르면 그때 분석</span><a class="h4-more" href="#records">기록 관리</a></h4><div class="rchips">${roundChips('rnd').split('</button>').filter(Boolean).reverse().slice(0,20).map(x=>x+'</button>').join('')}</div><button class="btn red full" style="margin-top:12px" onclick="location.hash='group/rndwrong/all'">랜덤 오답 모아 보기<small>${rw}문항 · 어디서 틀렸는지 단원별로</small></button></div>`;
   return h;
 };
 // 최근 공채 3회차의 영역별 출제 비율(과목별)
@@ -1368,11 +1373,15 @@ Object.assign(INK,{
 const coal=e=>{const l=e.getCoalescedEvents?e.getCoalescedEvents():null;return l&&l.length?l:[e]};
 const PENSEEN=()=>{try{return localStorage.getItem('fx_pen')==='1'}catch(e){return false}};
 const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bound:false,
-  keyNow(){const h=location.hash;const m=h.match(/^#quiz\/([^/]+)/);if(m){const s=S.sessions[m[1]];return s?`q:${s.id}:${s.idx}`:''}if(h==='#ox/run'&&OXS)return `o:${OXS.back}:${OXS.i}:${OXS.view==null?'':OXS.view}:${OXS.items.length}`;return ''},
+  keyNow(){const h=location.hash;const m=h.match(/^#quiz\/([^/]+)/);if(m){const s=S.sessions[m[1]];const id=s&&s.ids[s.idx];return id?'sc:'+id:''}
+    if(h==='#ox/run'&&OXS){const it=OXS.items[OXS.view!=null?OXS.view:OXS.i];return it?'sc:'+it.k:''}
+    const w=h.match(/^#wview\/(\d+)(?:\/([^/]+)\/(.+))?/);if(w){try{const t=w[2],k=w[3]&&decodeURIComponent(w[3]),it=t?groupWrong(t,k).flatMap(g=>g.qs):wrongItems(),q=it[Math.min(+w[1]||0,it.length-1)];return q?'sc:'+q.id:''}catch(e){return ''}}
+    return ''},
+  load(k){const o=S.ink&&S.ink[k];this.strokes=o&&o.s?o.s.map(x=>[x[0],x[1],x[2].slice(),x[3]]):[];this.W=o&&o.w||0},
   setup(){
     const v=$('#view'),k=this.keyNow();document.getElementById('scrbar')?.remove();this.bindOnce(v);
-    if(!k){this.key='';this.strokes=[];this.undoS=[];this.redoS=[];this.cv=null;return}
-    if(k!==this.key){this.key=k;this.strokes=[];this.undoS=[];this.redoS=[];this.cur=null}
+    if(!k){this.flush();this.key='';this.strokes=[];this.undoS=[];this.redoS=[];this.cv=null;return}
+    if(k!==this.key){this.flush();this.key=k;this.load(k);this.undoS=[];this.redoS=[];this.cur=null}
     const cv=document.createElement('canvas');cv.className='scr';(ZM.el||v).appendChild(cv);this.cv=cv;if(ZM.el&&this.ro)this.ro.observe(ZM.el);this.ctx=cv.getContext('2d');this.fit();
     if(PENSEEN())this.showBar();
   },
@@ -1385,8 +1394,11 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
   redraw(){if(!this.ctx)return;this.ctx.clearRect(0,0,this.cv.width,this.cv.height);this.strokes.forEach(s=>this.draw(s));if(this.cur)this.draw(this.cur)},
   hit(p){const out=[];this.strokes.forEach((s,i)=>{const q=s[2];for(let j=0;j<q.length;j+=3)if(Math.abs(q[j]-p[0])<14/ZM.s&&Math.abs(q[j+1]-p[1])<14/ZM.s){out.push(i);break}});return out},
   erase(p){const ids=this.hit(p);if(!ids.length)return;this.curErase.push(...ids.sort((a,b)=>b-a).map(i=>({i,s:this.strokes.splice(i,1)[0]})));this.redraw()},
-  undo:INK.undo,redo:INK.redo,persist(){},
-  clearAll(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw()},
+  undo:INK.undo,redo:INK.redo,
+  persist(){if(!this.key)return;this.dirty=1;clearTimeout(this.pt_);this.pt_=setTimeout(()=>this.flush(),600)},
+  flush(){clearTimeout(this.pt_);if(!this.dirty||!this.key)return;this.dirty=0;S.ink=S.ink||{};const r=v=>Math.round(v*10)/10;
+    if(this.strokes.length)S.ink[this.key]={w:this.W,s:this.strokes.map(x=>[x[0],x[1],x[2].map((v,i)=>i%3===2?v:r(v)),x[3]])};else delete S.ink[this.key];touch('i:'+this.key);save()},
+  clearAll(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw();this.persist()},
   bindOnce(v){
     if(this.bound)return;this.bound=true;
     const live=()=>this.cv&&this.cv.isConnected&&INKSV.get().tool!=='hand';
@@ -1413,8 +1425,8 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
       if(e.pointerType!=='pen'||!this.down)return;e.stopPropagation();const d=this.down;this.down=null;
       // 펜으로 버튼을 톡 누른 경우는 필기 대신 누르기
       const btn=!d.far&&Date.now()-d.t<350&&d.el.closest&&d.el.closest('button,a,summary,label,input,select,[onclick]');
-      if(this.erasing){this.erasing=false;if(this.curErase.length){this.undoS.push({t:'del',items:this.curErase});this.redoS=[]}}
-      else if(this.cur){const s=this.cur;this.cur=null;if(btn)this.redraw();else{this.strokes.push(s);this.undoS.push({t:'add',s});this.redoS=[];this.redraw()}}
+      if(this.erasing){this.erasing=false;if(this.curErase.length){this.undoS.push({t:'del',items:this.curErase});this.redoS=[];this.persist()}}
+      else if(this.cur){const s=this.cur;this.cur=null;if(btn)this.redraw();else{this.strokes.push(s);this.undoS.push({t:'add',s});this.redoS=[];this.redraw();this.persist()}}
       if(btn&&e.type==='pointerup')setTimeout(()=>btn.click(),0);
     };
     v.addEventListener('pointerup',end,true);v.addEventListener('pointercancel',end,true);
@@ -1423,6 +1435,7 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
 };
 /* 문제 확대(굿노트처럼): 두 손가락 벌리면 화면째 확대, 확대 중엔 한 손가락으로 끌어서 이동,
    모으면 축소(원래 크기 밑으로 안 줄고 거의 원래면 딱 맞춤). 다음 문제로 넘어가면 원래 크기 */
+window.addEventListener('pagehide',()=>{try{SCR.flush()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{SCR.flush()}catch(e){}});
 const zoomPage=()=>['quiz','wview','read'].includes(pageOf(location.hash))||location.hash==='#ox/run';
 const ZM={s:1,x:0,y:0,key:'',el:null,
   wrap(){
@@ -1739,7 +1752,7 @@ const fmtT=t=>{t=Math.max(0,Math.round(t||0));const h=Math.floor(t/3600),m=Math.
 function timerChip(s){
   if(s.done)return s.el?`<span class="qtimer done">${ic('timer')}${fmtT(s.el)}</span>`:'';
   const left=s.lim?s.lim-(s.el||0):null;
-  return `<button class="qtimer ${s.pause?'pause':''} ${left!=null&&left<300?'warn':''}" id="qtimer" onclick="togglePause('${s.id}')" title="누르면 일시정지">${ic('timer')}<span>${left!=null?fmtT(left):fmtT(s.el)}</span>${s.pause?'<em>정지</em>':''}</button>`;
+  return `<button class="qtimer ${s.pause?'pause':''} ${left!=null&&left<300?'warn':''}" id="qtimer" onclick="togglePause('${s.id}')" title="누르면 일시정지">${ic('timer')}<span>${left!=null?fmtT(left):fmtT(s.el)}</span>${s.pause?'<em>정지</em>':s.lim?'<em>일시정지</em>':''}</button>`;
 }
 setInterval(()=>{if(!OXS||!OXS.sw||OXS.picked!=null||!/^#ox\/run/.test(location.hash))return;const el=document.querySelector('#oxsw span');if(el)el.textContent=fmtT(Math.round((Date.now()-OXS.t0)/1000))},500);
 function togglePause(sid){const s=S.sessions[sid];if(!s)return;s.pause=!s.pause;save();rerender()}
@@ -2148,6 +2161,54 @@ function sessionHome(s){
   if((SPLIT.includes(s.kind)||s.kind==='bookch')&&s.key)return [`#group/${s.kind}/${enc(s.key)}`,'이 파트로 돌아가기'];
   return ['#solve','문제풀이로 돌아가기'];
 }
+
+/* ---------- 기록 관리: 풀이 중·회독 기록·필기를 전체 또는 하나씩 ---------- */
+function recLabel(k){
+  if(k==='rnd')return '랜덤 풀이';
+  if(k.startsWith('ox:')){const rk=k.slice(3),[b,m]=rk.split('~');return `${b.startsWith('sox')?'소방 행법 OX':'OX 문풀'}${m?' · '+(OXM[m]||m):''}`}
+  if(k.includes('~')){const [e,sb]=k.split('~');return `${e} ${subjName(sb)}`}
+  return k;
+}
+function inkKeys(){return Object.keys(S.ink||{}).filter(k=>k.startsWith('sc:')&&S.ink[k]&&S.ink[k].s&&S.ink[k].s.length)}
+PAGES.records=()=>{
+  let h=hero(topBar('기록 관리',{backHref:'#settings'}),'slim');
+  const lv=liveSessions(),ox=Object.entries(S.oxrun||{}).filter(([,r])=>r&&r.ks&&r.i<r.ks.length);
+  h+=`<div class="card"><h4>풀고 있는 것 <span class="muted" style="font-weight:500;font-size:13px">${lv.length+ox.length}개</span>${lv.length+ox.length?`<button class="h4-more" style="border:0;background:none;cursor:pointer" onclick="recDelAllLive()">전부 삭제</button>`:''}</h4>`
+    +(lv.length+ox.length?lv.map(x=>`<div class="rm-row"><div><b>${esc(x.short||x.title)}</b><small>${esc(TYPE_LABEL[x.kind]||'풀이')} · ${answered(x)}/${x.ids.length}${x.mode==='exam'?' · 실전':''}${x.lim?` · 남은 ${fmtT(x.lim-(x.el||0))}`:''}</small></div><button class="pill sm r" onclick="recDelSess('${x.id}')">삭제</button><a class="pill sm b" href="#quiz/${x.id}">이어풀기</a></div>`).join('')
+      +ox.map(([rk,r])=>`<div class="rm-row"><div><b>${esc(recLabel('ox:'+rk))}</b><small>O/X · ${r.i}/${r.ks.length} (맞힌 ${r.ok})</small></div><button class="pill sm r" data-k="${esc(rk)}" onclick="recDelOx(this.dataset.k)">삭제</button><button class="pill sm b" data-k="${esc(rk)}" onclick="oxResume(this.dataset.k)">이어풀기</button></div>`).join('')
+      :'<p class="muted" style="margin:4px 0 0;font-size:13.5px">풀다 만 문제가 없습니다</p>')+`</div>`;
+  const keys=Object.keys(S.rounds).filter(k=>(S.rounds[k]||[]).length).sort((a,b)=>(a==='rnd'?0:a.startsWith('ox:')?2:1)-(b==='rnd'?0:b.startsWith('ox:')?2:1)||b.localeCompare(a));
+  h+=`<div class="card"><h4>지난 기록 <span class="muted" style="font-weight:500;font-size:13px">x로 하나씩 삭제</span>${keys.length?`<button class="h4-more" style="border:0;background:none;cursor:pointer" onclick="recDelAllRounds()">전부 초기화</button>`:''}</h4>`
+    +(keys.length?keys.map(k=>{const L=S.rounds[k],ox=k.startsWith('ox:');return `<div class="rm-row" style="display:block"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(recLabel(k))} <small>${L.length}개</small></b><button class="pill sm r" data-k="${esc(k)}" onclick="recDelKey(this.dataset.k)">이 기록 전체 삭제</button></div>
+      <div class="rm-chips">${L.map((r,i)=>`<span class="rm-chip">${k==='rnd'?esc(r.ti||'랜덤'):ox?esc(r.m==='rn'?`랜덤 ${r.len}지문`:r.full?'회독':`부분 ${r.len}지문`):`${i+1}회독`} <b>${ox?r.score:rsc(r)}점</b><small>${new Date(r.t).toLocaleDateString('ko-KR',{month:'numeric',day:'numeric'})}</small><button title="이 기록 삭제" data-k="${esc(k)}" onclick="recDelRound(this.dataset.k,${r.t})">×</button></span>`).join('')}</div></div>`}).join('')
+      :'<p class="muted" style="margin:4px 0 0;font-size:13.5px">남은 기록이 없습니다</p>')+`</div>`;
+  const ik=inkKeys();
+  h+=`<div class="card"><h4>필기</h4><p class="muted" style="margin:0 0 10px;font-size:13.5px">펜슬로 쓴 필기가 남아 있는 문제 ${ik.length}개 · 문제마다 저장되어 다시 열면 그대로 보입니다. 한 문제만 지우려면 그 문제에서 필기 도구의 휴지통을 누르세요.</p><button class="btn red full" onclick="recDelInk()" ${ik.length?'':'disabled'}>필기 전부 지우기</button></div>`;
+  return h;
+};
+async function recDelSess(id){const x=S.sessions[id];if(!x)return;if(!await appConfirm(`'${x.short||x.title}' 풀던 것을 지웁니다.\n이미 채점된 문제별 기록은 남습니다.`,{title:'풀던 것 삭제',ok:'삭제',danger:true}))return;dropSession(id);save();rerender()}
+function oxRunDel(rk){delete S.oxrun[rk];touch('x:'+rk);try{const all=LS.get(OXRK,{});delete all[rk];LS.set(OXRK,all)}catch(e){}}
+async function recDelOx(rk){if(!await appConfirm('이어 풀던 O/X 위치를 지웁니다.\nO/X 정답·오답 기록은 남습니다.',{title:'풀던 것 삭제',ok:'삭제',danger:true}))return;oxRunDel(rk);save();rerender()}
+async function recDelAllLive(){if(!await appConfirm('풀고 있는 것을 전부 지웁니다.\n이미 채점된 문제별 기록은 남습니다.',{title:'풀고 있는 것 전부 삭제',ok:'전부 삭제',danger:true}))return;
+  liveSessions().forEach(x=>dropSession(x.id));Object.keys(S.oxrun||{}).forEach(oxRunDel);save();rerender()}
+function delRound(k,t){S.rounds[k]=(S.rounds[k]||[]).filter(r=>r.t!==+t);S.del['rd:'+k+':'+t]=now();if(!S.rounds[k].length)delete S.rounds[k]}
+async function recDelRound(k,t){if(!await appConfirm(`${recLabel(k)} 기록 하나를 지웁니다.\n되돌릴 수 없습니다.`,{title:'기록 삭제',ok:'삭제',danger:true}))return;delRound(k,t);save();rerender()}
+async function recDelKey(k){
+  const ex=k.includes('~')&&!k.startsWith('ox:');
+  const v=await appChoice(`${recLabel(k)}의 지난 기록 ${(S.rounds[k]||[]).length}개를 지웁니다.`+(ex?'\n문제별 풀이 기록까지 지우면 오답노트에서도 사라집니다.':''),{title:'기록 전체 삭제',choices:[['rec','지난 기록만 삭제','danger'],...(ex?[['all','문제별 풀이 기록까지 삭제','danger']]:[])]});
+  if(!v)return;delete S.rounds[k];S.resetAt['rd:'+k]=now();
+  if(v==='all')groupQs('examsub',k).forEach(q=>{delete S.attempts[q.id];S.resetAt[q.id]=now();if(S.resolved[q.id]){delete S.resolved[q.id];touch('r:'+q.id)}});
+  save();rerender()}
+async function recDelAllRounds(){if(!await appConfirm('회차별·랜덤·OX의 지난 기록을 전부 지웁니다.\n문제별 풀이 기록과 오답노트는 남습니다.',{title:'지난 기록 전부 초기화',ok:'전부 초기화',danger:true}))return;
+  Object.keys(S.rounds).forEach(k=>{delete S.rounds[k];S.resetAt['rd:'+k]=now()});save();rerender()}
+async function recDelInk(ids){const ks=ids?ids.map(i=>'sc:'+i).filter(k=>S.ink[k]):inkKeys();if(!ks.length)return;
+  if(!await appConfirm(`필기가 있는 문제 ${ks.length}개의 필기를 지웁니다.\n되돌릴 수 없습니다.`,{title:'필기 지우기',ok:'지우기',danger:true}))return;
+  ks.forEach(k=>{delete S.ink[k];touch('i:'+k)});if(ks.includes(SCR.key)){SCR.strokes=[];SCR.undoS=[];SCR.redoS=[];SCR.dirty=0}save();rerender()}
+async function resDelRound(sid){const s=S.sessions[sid],k=s&&roundKey(s);if(!k||!s.rt)return;if(!await appConfirm('이 풀이 기록을 지웁니다.\n되돌릴 수 없습니다.',{title:'기록 삭제',ok:'삭제',danger:true}))return;delRound(k,s.rt);s.rt=0;s.rv=1;save();backTo(s.from||'#solve')}
+function resultExtra(sid){const s=S.sessions[sid];if(!s||!s.done)return '';
+  const ni=s.ids.filter(id=>S.ink&&S.ink['sc:'+id]).length,k=roundKey(s),rec=k&&s.rt&&(S.rounds[k]||[]).some(r=>r.t===s.rt);
+  if(!ni&&!rec)return '';
+  return `<div class="card"><h4>필기·기록</h4><p class="muted" style="margin:0 0 10px;font-size:13.5px">${ni?`이 풀이 중 필기가 남아 있는 문제 ${ni}개 · 해설 보기에서 그대로 보입니다`:'필기가 남은 문제는 없습니다'}</p><div class="sbtns" style="grid-template-columns:1fr 1fr"><button class="btn" onclick="recDelInk(S.sessions['${sid}'].ids)" ${ni?'':'disabled'}>이 풀이 필기 지우기</button><button class="btn" onclick="resDelRound('${sid}')" ${rec?'':'disabled'}>이 기록 삭제</button></div><a class="btn full" style="margin-top:8px" href="#records">기록 관리 전체 보기</a></div>`}
 PAGES.result=sid=>{
   const s=S.sessions[sid];if(!s)return hero(topBar('결과'),'slim')+'<p class="empty">결과를 찾을 수 없습니다</p>';
   const rows=s.ids.map((id,i)=>{const q=QI[id],c=s.ans[id];return{id,i,q,c,ok:!!q&&c!=null&&answers(q).includes(+c)}});
@@ -2598,7 +2659,12 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v66 · 12월 18일';
+{const _r=PAGES.result;PAGES.result=sid=>_r(sid)+resultExtra(sid)}
+{const _q=PAGES.quiz,_a=AFTER.quiz;
+  PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><a class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" href="#solve">나중에 이어풀기</a></div>`;return _q(sid,...a)};
+  AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
+{const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
+const APP_VER='v67 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2655,8 +2721,11 @@ async function loadMember(){
 }
 async function contentReload(){const m=document.getElementById('soxmsg');if(m)m.textContent='서버에서 다시 불러오는 중...';CONTENT.at='';CONTENT.errMsg='';ME.err='';SOXP=null;await loadContent();rerender()}
 function contentInfo(){const d=window.EXAM_DATA||{};return `문제 데이터 ${CONTENT.at?new Date(CONTENT.at).toLocaleString('ko-KR'):'없음'} · 문항 ${Q.length} · 행법OX ${(d.sox||[]).length}주제${CONTENT.errMsg?` · 오류: ${CONTENT.errMsg}`:''}`}
+const HIDE_EX=['B-AL2'];   // 행정법 기타 시행처편: 2025·2026 분석에서 인소군편 대비 추가 해결 0문항 → 제외
 function applyContent(d,at){
+  if(d&&d.exams)d={...d,exams:d.exams.filter(e=>!HIDE_EX.includes(e.id))};
   window.EXAM_DATA=d;CONTENT.loaded=true;CONTENT.at=at||'';buildData();
+  try{Object.values(S.sessions).forEach(x=>{if(!x.ids)return;const ids=x.ids.filter(id=>!HIDE_EX.some(h=>String(id).startsWith(h+'|')));if(ids.length===x.ids.length)return;if(!ids.length){dropSession(x.id);return}x.ids=ids;x.idx=Math.min(x.idx||0,ids.length-1)})}catch(e){}
 }
 // 문제 데이터 캐시: localStorage(5MB 한도)가 아니라 Cache Storage에 저장
 const CCK='./__fx_content.json';
@@ -2856,7 +2925,7 @@ PAGES.home=()=>{
     </header>
     <div class="today"><div><b>${st.n}</b><span>오늘 푼 문제</span></div><div><b>${st.n?pct(st.ok/st.n):'-'}</b><span>오늘 정답률</span></div><div><b>${sk}<small>일</small></b><span>연속 학습</span></div></div>`
   +(ADMIN.pending?`<a class="card inst" href="#settings" style="display:block"><div class="inst-row"><div><b>가입 승인 대기 ${ADMIN.pending}명</b><small>설정 → 회원 관리에서 승인해 주세요</small></div><span class="pill">확인</span></div></a>`:'')
-  +(live.length?`<div class="sec">이어서 풀기</div><div class="cont">${live.slice(0,8).map(s=>{const a=answered(s);return `<a class="cc" href="#quiz/${s.id}"><small>${esc(TYPE_LABEL[s.kind]||'풀이')}</small><b>${esc(s.short||s.title)}</b><div class="ccbar"><i style="width:${a/s.ids.length*100}%"></i></div><span>${a} / ${s.ids.length}</span></a>`}).join('')}</div>`:'')
+  +(live.length?`<div class="sec">이어서 풀기<a class="h4-more" href="#records">관리</a></div><div class="cont">${live.slice(0,8).map(s=>{const a=answered(s);return `<a class="cc" href="#quiz/${s.id}"><small>${esc(TYPE_LABEL[s.kind]||'풀이')}</small><b>${esc(s.short||s.title)}</b><div class="ccbar"><i style="width:${a/s.ids.length*100}%"></i></div><span>${a} / ${s.ids.length}</span></a>`}).join('')}</div>`:'')
   +`<div class="sec">학습 메뉴</div><div class="sc-grid">${SC.map(([l,h,i,c])=>`<a class="sc" href="${h}"><i class="${c}">${ic(i)}</i><span>${l}</span></a>`).join('')}</div>`
   +installCard(true)
   +(sch.length||S.examDate?`<div class="sec">시험 일정</div><ul class="sched">${S.examDate?`<li><b>내 목표 시험</b><span>${S.examDate}</span></li>`:''}${sch.map(s=>`<li><b>${esc(s.name)}</b><span>${esc(s.date||'미정')}</span></li>`).join('')}</ul>`:'')
