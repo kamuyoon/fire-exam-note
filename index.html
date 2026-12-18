@@ -592,6 +592,8 @@ html,body{background:#e9e3da}
 .rm-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #efe9e1}.rm-row:first-of-type{border-top:0}.rm-row>div{flex:1;min-width:0}.rm-row b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rm-row small{color:#8a7f75;font-size:12.5px}.rm-row .pill{flex:none}
 .rm-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rm-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e6ddd3;border-radius:10px;padding:5px 4px 5px 10px;font-size:13px;background:#fff}.rm-chip b{font-weight:700}.rm-chip small{color:#8a7f75}.rm-chip button{border:0;background:#f4efe9;border-radius:7px;width:24px;height:24px;font:700 14px/1 inherit;color:#c2410c;cursor:pointer}
 .h4-more{float:right;font-size:13px;font-weight:600;color:var(--fire,#e8590c)}.qpause{text-align:center;padding:40px 18px}.qpause h3{margin:0 0 6px;font-size:22px}.qpause p{color:#8a7f75;margin:0 0 18px}
+.ra-sub{font-weight:700;font-size:14px;margin:12px 0 4px}.ra-list{display:flex;flex-wrap:wrap;gap:5px}.ra-q{display:inline-flex;align-items:center;gap:5px;border:1px solid #e6ddd3;border-radius:8px;padding:4px 8px 4px 5px;font-size:12.5px;background:#fff}.ra-q b{min-width:20px;height:20px;border-radius:6px;background:#efe9e1;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px}.ra-q.no{border-color:#f3b4a6;background:#fff4f1;color:#b42318}.ra-q.no b{background:#e5484d;color:#fff}.ra-q.na{opacity:.6}
+.ra-tb{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}.ra-tb th{font-weight:600;color:#8a7f75;font-size:12px;text-align:left;padding:4px 6px;border-bottom:1px solid #efe9e1}.ra-tb td{padding:6px;border-bottom:1px solid #f4efe9}.ra-tb td:not(:first-child),.ra-tb th:not(:first-child){text-align:center}.ra-w{color:#b42318;font-weight:700}
 .zw{position:relative;transform-origin:0 0;will-change:auto}body:has(.zw.zoomed) #view>.hero{position:relative;z-index:8}body:has(.zw.zoomed) #view>.qstrip{z-index:9}#view:has(.zw.zoomed){overflow-x:clip}.zw.zoomed{will-change:transform}
 #qzb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:70;border:0;border-radius:999px;padding:8px 14px;background:rgba(26,20,18,.86);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 .qm-ed{margin-left:auto;border:0;background:none;color:var(--sub);font-size:12px;padding:2px 6px}.qm-ed+.qm-del{margin-left:0}.qm-edit{margin-top:6px}.qm-edit textarea{min-height:60px;background:#fff}.qm-eb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
@@ -2659,12 +2661,24 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-{const _r=PAGES.result;PAGES.result=sid=>_r(sid)+resultExtra(sid)}
+// 결과: 이번 문제가 어느 영역에서 나왔는지(번호별) + 영역별 문항 수
+function qAreaName(q){const i=areaOf(q);if(i!=null)return AREAS[q.subject][i].name;const c=qChapters(q)[0];return c?codeName(c):'기타'}
+function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
+  const rows=s.ids.map((id,i)=>{const q=QI[id];if(!q)return null;const c=s.ans[id];return{i,q,a:qAreaName(q),st:c==null?'na':answers(q).includes(+c)?'ok':'no'}}).filter(Boolean);if(!rows.length)return '';
+  const subs=uniq(rows.map(r=>r.q.subject)),multi=subs.length>1;
+  return `<div class="card"><h4>이번 문제 출제 영역 <span class="muted" style="font-weight:500;font-size:13px">빨간색 = 틀림</span></h4>`+subs.map(sb=>{
+    const R=rows.filter(r=>r.q.subject===sb),cnt={};R.forEach(r=>{const c=cnt[r.a]=cnt[r.a]||{n:0,w:0};c.n++;if(r.st==='no')c.w++});
+    const order=(AREAS[sb]||[]).map(a=>a.name),keys=Object.keys(cnt).sort((a,b)=>(order.indexOf(a)+1||99)-(order.indexOf(b)+1||99));
+    const mix=recentMix(sb),tot=Object.values(mix).reduce((a,b)=>a+b,0)||1,exp=nm=>{const i=order.indexOf(nm);return i<0?null:Math.round((mix[i]||0)/tot*R.length*10)/10};
+    return `${multi?`<div class="ra-sub">${esc(subjName(sb))} ${R.length}문항</div>`:''}<div class="ra-list">${R.map(r=>`<span class="ra-q ${r.st}"><b>${r.i+1}</b>${esc(r.a)}</span>`).join('')}</div>
+      <table class="ra-tb"><tr><th>영역</th><th>나온 수</th><th>틀림</th><th>최근 3년 비율대로면</th></tr>${keys.map(k=>`<tr><td>${esc(k)}</td><td><b>${cnt[k].n}</b></td><td>${cnt[k].w?`<span class="ra-w">${cnt[k].w}</span>`:'-'}</td><td>${exp(k)??'-'}</td></tr>`).join('')}</table>`}).join('')
+    +`<p class="muted" style="font-size:12px;margin:8px 0 0">최근 3년 비율 = 2024·2025·2026 공채에서 영역별로 나온 비율을 이번 문항 수에 맞춘 값</p></div>`}
+{const _r=PAGES.result;PAGES.result=sid=>{const h=_r(sid),a=resultAreas(sid),i=h.indexOf('<div class="card');return (i<0?h+a:h.slice(0,i)+a+h.slice(i))+resultExtra(sid)}}
 {const _q=PAGES.quiz,_a=AFTER.quiz;
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><a class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" href="#solve">나중에 이어풀기</a></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v67 · 12월 18일';
+const APP_VER='v68 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
