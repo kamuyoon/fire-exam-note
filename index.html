@@ -1417,6 +1417,13 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
     new ResizeObserver(()=>this.fit()).observe(v);
   }
 };
+// 두 손가락으로 톡(두 번 연달아 눌러도 한 번만) = 필기 되돌리기
+(()=>{let st=null,last=0;
+  document.addEventListener('touchstart',e=>{if(e.touches.length===2&&[...e.touches].every(t=>t.touchType!=='stylus')){st={t:Date.now(),p:[...e.touches].map(t=>[t.clientX,t.clientY]),ok:true}}else if(e.touches.length>2)st=null},{passive:true});
+  document.addEventListener('touchmove',e=>{if(!st)return;[...e.touches].forEach((t,i)=>{const p=st.p[i];if(p&&Math.abs(t.clientX-p[0])+Math.abs(t.clientY-p[1])>14)st.ok=false})},{passive:true});
+  document.addEventListener('touchend',e=>{if(!st||e.touches.length)return;const g=st;st=null;const n=Date.now();if(!g.ok||n-g.t>350||n-last<450)return;
+    const o=SCR.cv&&SCR.cv.isConnected?SCR:INK.cv&&INK.cv.isConnected?INK:null;if(!o||!o.undoS.length)return;last=n;o.undo()},{passive:true});
+})();
 function bindInkBar(id='inkbar'){
   const bar=document.getElementById(id);if(!bar)return;
   let timer=null,drag=false,sx=0,sy=0,pid=null;
@@ -2536,7 +2543,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v61 · 12월 18일';
+const APP_VER='v62 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
