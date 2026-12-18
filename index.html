@@ -589,6 +589,9 @@ html,body{background:#e9e3da}
 #view{position:relative}canvas.scr{position:absolute;left:0;top:0;pointer-events:none;z-index:15}.ib-sz{display:block;border-radius:50%}
 .soxn{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}.soxn>span{flex:1;font-weight:700;font-size:14.5px;min-width:120px}.soxn small{display:block;font-weight:500;color:var(--sub);font-size:12px}
 .oxw{background:#faf7f2;border-radius:12px;padding:0 12px;margin-bottom:6px}.oxw>summary{display:flex;gap:10px;justify-content:space-between;padding:10px 0;cursor:pointer;list-style:none;font-size:14px;line-height:1.5}.oxw>summary::-webkit-details-marker{display:none}.oxw>summary em{flex:none;font-style:normal;font-size:13px;white-space:nowrap}.oxw>summary i{font-style:normal;color:var(--red);font-weight:700}.oxw>summary b{color:var(--green)}.oxw[open]{padding-bottom:10px}
+body.zoomable #view>*:not(.hero):not(.qbar):not(.qstrip):not(.qmenu):not(canvas){zoom:var(--qz,1)}
+#qzb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:70;border:0;border-radius:999px;padding:8px 14px;background:rgba(26,20,18,.86);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.qm-ed{margin-left:auto;border:0;background:none;color:var(--sub);font-size:12px;padding:2px 6px}.qm-ed+.qm-del{margin-left:0}.qm-edit{margin-top:6px}.qm-edit textarea{min-height:60px;background:#fff}.qm-eb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
 .rc-x{padding:0 16px 16px}.rc-x .btn{width:100%}.exsub{margin:18px 0 0}.exsub p{margin:0 0 10px}
 .rc-t span b{font:inherit;font-weight:700}.starb.kb{outline:2px solid var(--ember);outline-offset:2px;border-radius:12px}.starb{border:0;background:none;padding:0;line-height:0;cursor:pointer}.rchips{display:flex;flex-wrap:wrap;gap:6px}.rchip{cursor:pointer;color:var(--ink);font-family:inherit}.rchip small{margin-left:6px;color:var(--sub)}.rchip.on{border-color:#2b1d1d;background:#efece5}
 .rc-info a{margin:0;color:var(--ember)}
@@ -1036,6 +1039,7 @@ function render(keep){
   if(keep)v.querySelectorAll('img[data-k]').forEach(im=>{const o=keepImgs[im.dataset.k];if(o){o.className=im.className;im.replaceWith(o);delete keepImgs[im.dataset.k]}});
   if(AFTER[p])AFTER[p](...parts.slice(1));
   try{SCR.setup()}catch(e){}
+  try{qzApply()}catch(e){}
   hydrateImgs();
   if(PAGEDIR&&!keep){
     v.classList.remove('in-r','in-l','in-f','sub');v.style.transform='';v.style.opacity='';void v.offsetWidth;
@@ -1417,6 +1421,21 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
     new ResizeObserver(()=>this.fit()).observe(v);
   }
 };
+/* 문제 확대: 두 손가락 벌리면 확대, 모으면 축소(원래 크기 밑으로는 안 줄고, 거의 원래면 딱 맞춤) */
+const QZ={v:(()=>{try{return Math.min(2.5,Math.max(1,+localStorage.getItem('fx_qz')||1))}catch(e){return 1}})()};
+const zoomPage=()=>['quiz','wview','read'].includes(pageOf(location.hash))||location.hash==='#ox/run';
+function qzApply(){
+  const on=zoomPage();document.body.classList.toggle('zoomable',on);document.body.style.setProperty('--qz',on?QZ.v:1);
+  let b=document.getElementById('qzb');
+  if(on&&QZ.v>1){if(!b){b=document.createElement('button');b.id='qzb';b.onclick=()=>qzSet(1,1);document.body.appendChild(b)}b.textContent=`${Math.round(QZ.v*100)}% · 원래 크기로`}else if(b)b.remove();
+}
+function qzSet(z,keep){const p=QZ.v;QZ.v=Math.min(2.5,Math.max(1,z));if(keep){if(QZ.v<1.08)QZ.v=1;try{localStorage.setItem('fx_qz',QZ.v)}catch(e){}}qzApply();return p}
+(()=>{let pz=null;const D=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  document.addEventListener('touchstart',e=>{if(e.touches.length===2&&zoomPage()&&![...e.touches].some(t=>t.touchType==='stylus'))pz={d:D(e.touches),z:QZ.v};else if(e.touches.length!==2)pz=null},{passive:true});
+  document.addEventListener('touchmove',e=>{if(!pz||e.touches.length!==2)return;e.preventDefault();const d=D(e.touches);if(Math.abs(d-pz.d)<10&&!pz.on)return;pz.on=1;
+    const my=(e.touches[0].clientY+e.touches[1].clientY)/2,old=qzSet(pz.z*d/pz.d);if(old!==QZ.v)scrollTo(0,(scrollY+my)*QZ.v/old-my)},{passive:false});
+  document.addEventListener('touchend',e=>{if(pz&&e.touches.length<2){if(pz.on)qzSet(QZ.v,1);pz=null}},{passive:true});
+})();
 // 두 손가락으로 톡(두 번 연달아 눌러도 한 번만) = 필기 되돌리기
 (()=>{let st=null,last=0;
   document.addEventListener('touchstart',e=>{if(e.touches.length===2&&[...e.touches].every(t=>t.touchType!=='stylus')){st={t:Date.now(),p:[...e.touches].map(t=>[t.clientX,t.clientY]),ok:true}}else if(e.touches.length>2)st=null},{passive:true});
@@ -1853,7 +1872,7 @@ function qMemos(id){
 }
 function memoList(id){
   const L=[...qMemos(id)].reverse();
-  return `<div class="qm-list">${L.map(m=>`<div class="qm-item"><div class="qm-meta">${new Date(m.t).toLocaleString('ko-KR',{year:'2-digit',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.from?` · ${esc(m.from)}`:''}<button class="qm-del" data-a="${esc(id)}" data-m="${m.id}" onclick="delQMemo(this.dataset.a,this.dataset.m)" aria-label="메모 삭제">${ic('no')}</button></div><p>${esc(m.text).replace(/\n/g,'<br>')}</p></div>`).join('')}</div>`;
+  return `<div class="qm-list">${L.map(m=>`<div class="qm-item"><div class="qm-meta">${new Date(m.t).toLocaleString('ko-KR',{year:'2-digit',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}${m.from?` · ${esc(m.from)}`:''}<button class="qm-ed" data-a="${esc(id)}" data-m="${m.id}" onclick="editQMemo(this)">수정</button><button class="qm-del" data-a="${esc(id)}" data-m="${m.id}" onclick="delQMemo(this.dataset.a,this.dataset.m)" aria-label="메모 삭제">${ic('no')}</button></div><p>${esc(m.text).replace(/\n/g,'<br>')}</p></div>`).join('')}</div>`;
 }
 function memoBlock(sid,id){
   const n=qMemos(id).length;
@@ -1866,6 +1885,20 @@ function addQMemo(el){
   const s=S.sessions[el.dataset.s],id=el.dataset.a;
   (S.qmemos[id]=S.qmemos[id]||[]).push({id:uid(),t:now(),text:t,from:s?(s.short||s.title):''});
   save();rerender();
+}
+// 메모 고치기: 그 자리에서 바로 편집(Ctrl+Enter 저장, Esc 취소)
+function editQMemo(btn){
+  const it=btn.closest('.qm-item');if(!it||it.querySelector('.qm-edit'))return;
+  const id=btn.dataset.a,mid=btn.dataset.m,m=(S.qmemos[id]||[]).find(x=>x.id===mid);if(!m)return;
+  const p=it.querySelector('p');p.hidden=true;
+  const w=document.createElement('div');w.className='qm-edit';
+  w.innerHTML=`<textarea class="note"></textarea><div class="qm-eb"><button class="pill sm gr">취소</button><button class="pill sm">저장</button></div>`;
+  const ta=w.querySelector('textarea');ta.value=m.text;it.appendChild(w);autoGrow(ta);ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+  const close=()=>{w.remove();p.hidden=false};
+  const ok=()=>{const t=ta.value.trim();if(!t){delQMemo(id,mid);return}m.text=t;m.u=now();save();rerender()};
+  ta.addEventListener('input',()=>autoGrow(ta));
+  ta.addEventListener('keydown',e=>{e.stopPropagation();if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='Escape'){e.preventDefault();close()}});
+  const [c,o]=w.querySelectorAll('button');c.onclick=close;o.onclick=ok;
 }
 async function delQMemo(id,mid){
   if(!await appConfirm('이 메모를 지울까요?',{ok:'지우기',danger:true}))return;
@@ -2543,7 +2576,7 @@ function installCard(compact){
     :'브라우저 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>';
   return `<div class="card inst"><div class="inst-row"><img src="icon-192.png" alt=""><div><b>폰에 앱으로 설치</b><small>홈 화면 아이콘으로 바로 실행 · 오프라인 풀이 가능</small></div><button class="pill" onclick="doInstall()">설치</button></div><p id="instguide" class="inst-guide" ${INSTALL?'hidden':''}>${guide}</p></div>`;
 }
-const APP_VER='v62 · 12월 18일';
+const APP_VER='v63 · 12월 18일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
