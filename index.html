@@ -2706,7 +2706,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v72 · 12월 22일';
+const APP_VER='v73 · 12월 22일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2733,9 +2733,18 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }).catch(()=>{});
 }
 
-/* 꾹 눌러 복사: 문제 푸는 화면에서 문제(글+보기 또는 문제 사진)만 */
+/* 꾹 눌러 복사: 문제 푸는 화면의 문제(글+보기 또는 문제 사진)와, 해설(글 전체 또는 해설 사진) */
 const CPY={el:null,
+  exp(e,x,y){
+    const im=[...document.querySelectorAll('#view img.xi,#view .sox-orig img')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&r.width&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
+    if(im)return{im,el:im,lb:'해설 사진 복사'};
+    const b=e.closest('.exb,.exp:not(.none),.ca');if(!b||e.closest('summary,a'))return null;
+    const one=n=>n.innerText.trim(),row=(h,t)=>[h?one(h).replace(/\s+/g,' '):'',t?one(t):''].filter(Boolean).join(' ');
+    const tx=b.matches('.exb')?[...b.children].filter(c=>!c.matches('details')).map(c=>c.matches('.ex-c')?row(c.querySelector('.ex-ch'),c.querySelector('.ex-cb')):one(c)).filter(Boolean).join('\n')
+      :b.matches('.ca')?[...b.parentNode.querySelectorAll(':scope>.ca')].map(c=>[one(c.querySelector('.ca-h')).replace(/\s+/g,' '),c.querySelector('.ca-e')?'- '+one(c.querySelector('.ca-e')):''].filter(Boolean).join('\n')).join('\n'):one(b);
+    return tx?{el:b,tx,lb:'해설 복사'}:null},
   find(x,y){
+    const e0=document.elementFromPoint(x,y);if(!e0||!e0.closest('#view'))return null;const ex=this.exp(e0,x,y);if(ex)return ex;
     const quiz=pageOf(location.hash)==='quiz';if(!quiz&&location.hash!=='#ox/run')return null;
     const e=document.elementFromPoint(x,y);if(!e||!e.closest('#view'))return null;
     if(!quiz){const p=e.closest('.ox-q')?.querySelector('p'),r=p&&p.getBoundingClientRect();return r&&y>=r.top&&y<=r.bottom?{el:p,tx:p.innerText.trim()}:null}
@@ -2747,7 +2756,7 @@ const CPY={el:null,
     return{el:hit,tx:[(no?no+'. ':'')+q,...[...w.querySelectorAll('.choices .crow')].map(r=>(r.querySelector('.cn')?.innerText||'')+' '+(r.querySelector('.ct')?.innerText.trim()||''))].join('\n')}},
   open(x,y){
     const h=this.find(x,y);if(!h)return false;this.close();this.el=h.el;h.el.classList.add('cpy-on');
-    const d=document.createElement('div');d.id='cpy';d.innerHTML='<button>문제 복사</button>';
+    const d=document.createElement('div');d.id='cpy';d.innerHTML=`<button>${h.lb||'문제 복사'}</button>`;
     document.body.appendChild(d);const w=d.offsetWidth,hh=d.offsetHeight;d.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';d.style.top=(y-hh-26<8?y+26:y-hh-26)+'px';
     d.onclick=e=>{if(!e.target.closest('button'))return;(h.im?this.putImg(h.im):this.put(h.tx)).then(()=>this.say('복사했습니다'),()=>this.say('이 기기에서는 복사하지 못했습니다'))};
     return true},
