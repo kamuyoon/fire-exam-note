@@ -594,7 +594,7 @@ html,body{background:#e9e3da}
 .h4-more{float:right;font-size:13px;font-weight:600;color:var(--fire,#e8590c)}.qpause{text-align:center;padding:40px 18px}.qpause h3{margin:0 0 6px;font-size:22px}.qpause p{color:#8a7f75;margin:0 0 18px}
 .ra-sub{font-weight:700;font-size:14px;margin:12px 0 4px}.ra-list{display:flex;flex-wrap:wrap;gap:5px}.ra-q{display:inline-flex;align-items:center;gap:5px;border:1px solid #e6ddd3;border-radius:8px;padding:4px 8px 4px 5px;font-size:12.5px;background:#fff}.ra-q b{min-width:20px;height:20px;border-radius:6px;background:#efe9e1;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px}.ra-q.no{border-color:#f3b4a6;background:#fff4f1;color:#b42318}.ra-q.no b{background:#e5484d;color:#fff}.ra-q.na{opacity:.6}
 .ra-tb{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}.ra-tb th{font-weight:600;color:#8a7f75;font-size:12px;text-align:left;padding:4px 6px;border-bottom:1px solid #efe9e1}.ra-tb td{padding:6px;border-bottom:1px solid #f4efe9}.ra-tb td:not(:first-child),.ra-tb th:not(:first-child){text-align:center}.ra-w{color:#b42318;font-weight:700}
-#view .qimg.bk{max-width:min(100%,760px)}
+#view .qimg.bk{max-width:min(100%,520px)}#view .zw.i760 .qimg.bk{max-width:min(100%,760px)}
 @media (min-width:700px){.sc-grid{grid-template-columns:repeat(5,1fr);gap:14px;padding:0 24px}.card,.rcard{margin-left:24px;margin-right:24px}.today{margin-left:24px;margin-right:24px}.cont{padding-left:24px;padding-right:24px}.qbar{padding-left:32px;padding-right:32px}.rnums{grid-template-columns:repeat(10,1fr)}}
 @media (min-width:1000px){.sc-grid{grid-template-columns:repeat(7,1fr)}}
 #view>.zw.lock,#view>.zw.zoomed{animation:none!important;transition:none!important}
@@ -1392,7 +1392,7 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
     if(h==='#ox/run'&&OXS){const it=OXS.items[OXS.view!=null?OXS.view:OXS.i];return it?'sc:'+it.k:''}
     const w=h.match(/^#wview\/(\d+)(?:\/([^/]+)\/(.+))?/);if(w){try{const t=w[2],k=w[3]&&decodeURIComponent(w[3]),it=t?groupWrong(t,k).flatMap(g=>g.qs):wrongItems(),q=it[Math.min(+w[1]||0,it.length-1)];return q?'sc:'+q.id:''}catch(e){return ''}}
     return ''},
-  load(k){const o=S.ink&&S.ink[k];this.strokes=o&&o.s?o.s.map(x=>[x[0],x[1],x[2].slice(),x[3]]):[];this.W=o&&o.w||0},
+  load(k){const o=S.ink&&S.ink[k];this.strokes=o&&o.s?o.s.map(x=>[x[0],x[1],x[2].slice(),x[3]]):[];this.W=o&&o.w||0;this.i760=!!(o&&!o.v&&o.w>=700)},
   setup(){
     const v=$('#view'),k=this.keyNow();document.getElementById('scrbar')?.remove();this.bindOnce(v);
     if(!k){this.flush();this.key='';this.strokes=[];this.undoS=[];this.redoS=[];this.cv=null;ZM.lay();return}
@@ -1402,17 +1402,17 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
   },
   showBar(){if(document.getElementById('scrbar')||!this.cv)return;const t=document.createElement('div');t.innerHTML=inkBar('SCR','scrbar');document.body.appendChild(t.firstElementChild);bindInkBar('scrbar')},
   fit(){const cv=this.cv,v=cv&&cv.parentNode;if(!cv||!cv.isConnected)return;ZM.lay();const z=v.classList.contains('zw'),W=v.clientWidth,H=z?v.offsetHeight:Math.max(v.scrollHeight,innerHeight),d=Math.min(4,(window.devicePixelRatio||1)*(z?ZM.s*ZM.f:1),Math.sqrt(16e6/Math.max(1,W*H)),16000/Math.max(1,H));this.pr=d;
-    if(this.W&&W&&this.W!==W){const r=W/this.W;this.strokes.forEach(s=>{for(let i=0;i<s[2].length;i+=3){s[2][i]*=r;s[2][i+1]*=r}})}this.W=W;
+    if(!this.strokes.length&&!this.cur){this.W=W;this.i760=false}
     if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d);cv.style.width=W+'px';cv.style.height=H+'px'}this.redraw()},
-  pt(e){const c=this.cv&&this.cv.parentNode||$('#view'),r=c.getBoundingClientRect(),k=c.classList.contains('zw')?ZM.s*ZM.f:1;return [(e.clientX-r.left)/k,(e.clientY-r.top)/k,Math.round((e.pressure||.5)*100)]},
-  draw(s,from){const d=this.pr||window.devicePixelRatio||1;inkDraw(this.ctx,s,d,d,d*1.1,from)},
+  pt(e){const c=this.cv&&this.cv.parentNode||$('#view'),r=c.getBoundingClientRect(),k=c.classList.contains('zw')?ZM.s*ZM.f:1;return [(e.clientX-r.left)/k-ZM.ox,(e.clientY-r.top)/k,Math.round((e.pressure||.5)*100)]},
+  draw(s,from){const d=this.pr||window.devicePixelRatio||1,c=this.ctx;c.save();c.translate(ZM.ox*d,0);inkDraw(c,s,d,d,d*1.1,from);c.restore()},
   redraw(){if(!this.ctx)return;this.ctx.clearRect(0,0,this.cv.width,this.cv.height);this.strokes.forEach(s=>this.draw(s));if(this.cur)this.draw(this.cur)},
   hit(p){const out=[];this.strokes.forEach((s,i)=>{const q=s[2];for(let j=0;j<q.length;j+=3)if(Math.abs(q[j]-p[0])<14/ZM.s&&Math.abs(q[j+1]-p[1])<14/ZM.s){out.push(i);break}});return out},
   erase(p){const ids=this.hit(p);if(!ids.length)return;this.curErase.push(...ids.sort((a,b)=>b-a).map(i=>({i,s:this.strokes.splice(i,1)[0]})));this.redraw()},
   undo:INK.undo,redo:INK.redo,
   persist(){if(!this.key)return;this.dirty=1;clearTimeout(this.pt_);this.pt_=setTimeout(()=>this.flush(),600)},
   flush(){clearTimeout(this.pt_);if(!this.dirty||!this.key)return;this.dirty=0;S.ink=S.ink||{};const r=v=>Math.round(v*10)/10;
-    if(this.strokes.length)S.ink[this.key]={w:this.W,s:this.strokes.map(x=>[x[0],x[1],x[2].map((v,i)=>i%3===2?v:r(v)),x[3]])};else delete S.ink[this.key];touch('i:'+this.key);save()},
+    if(this.strokes.length)S.ink[this.key]={w:this.W,...(this.i760?{}:{v:2}),s:this.strokes.map(x=>[x[0],x[1],x[2].map((v,i)=>i%3===2?v:r(v)),x[3]])};else delete S.ink[this.key];touch('i:'+this.key);save()},
   clearAll(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw();this.persist()},
   bindOnce(v){
     if(this.bound)return;this.bound=true;
@@ -1463,10 +1463,17 @@ document.addEventListener('scrollend',()=>BARFIX.lay());
 window.addEventListener('pagehide',()=>{try{SCR.flush()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{SCR.flush()}catch(e){}});
 const zoomPage=()=>['quiz','wview','read'].includes(pageOf(location.hash))||location.hash==='#ox/run';
 const ZM={s:1,x:0,y:0,f:1,key:'',el:null,
-  // 필기가 있는 문제는 필기할 때의 폭으로 줄을 맞추고 화면에 맞게 크기만 조절(기기를 돌려도 필기가 글자와 안 어긋남)
-  lay(){const z=this.el;if(!z||!z.isConnected)return;const V=z.parentNode.clientWidth,w=SCR.key&&(SCR.strokes.length||SCR.cur)&&SCR.W||0,st=z.style;z.classList.toggle('wide',(w||V)>=700);z.classList.toggle('lock',!!w&&Math.abs(w-V)>=2);
-    if(!w||Math.abs(w-V)<2){this.f=1;st.width=st.marginLeft=st.marginBottom=''}
-    else{this.f=Math.min(1.35,V/w);st.width=w+'px';st.marginLeft=Math.max(0,(V-w*this.f)/2)+'px';st.marginBottom=z.offsetHeight*(this.f-1)+'px'}
+  // 필기가 있는 문제는 필기할 때의 글 폭을 유지(글자와 안 어긋남). 키우지 않고, 남는 배경은 양옆 여백으로 두어 거기에도 필기.
+  // 화면이 필기 범위보다 좁을 때만 줄여서 맞춤
+  ox:0,
+  lay(){const z=this.el;if(!z||!z.isConnected)return;const V=z.parentNode.clientWidth,has=SCR.key&&(SCR.strokes.length||SCR.cur)&&SCR.W,w=has?SCR.W:V,st=z.style;
+    let need=w;if(has&&Math.abs(w-V)>=2){let a=0,b=w;SCR.strokes.forEach(t=>{for(let i=0;i<t[2].length;i+=3){if(t[2][i]<a)a=t[2][i];if(t[2][i]>b)b=t[2][i]}});need=w+2*Math.max(-a,b-w)}
+    z.classList.toggle('wide',w>=700);z.classList.toggle('i760',!!has&&!!SCR.i760);
+    if(!has||Math.abs(w-V)<2){this.f=1;this.ox=0;st.width=st.paddingLeft=st.paddingRight=''}
+    else{const T=Math.max(V,need);this.f=V/T;this.ox=(T-w)/2;st.width=T+'px';st.paddingLeft=st.paddingRight=this.ox+'px'}
+    z.classList.toggle('lock',this.f!==1);
+    st.minHeight=SCR.key?Math.max(0,innerHeight-z.offsetTop-92)/this.f+'px':'';
+    st.marginBottom=this.f!==1?z.offsetHeight*(this.f-1)+'px':'';
     this.apply()},
   wrap(){
     const v=$('#view');this.el=null;if(!zoomPage()){this.btn();return}
@@ -1479,8 +1486,8 @@ const ZM={s:1,x:0,y:0,f:1,key:'',el:null,
   base(){const r=this.el.getBoundingClientRect();return [r.left-this.x,r.top-this.y]},
   clamp(){
     if(this.s<=1){this.s=1;this.x=0;this.y=0;return}
-    const K=this.s*this.f,w=this.el.offsetWidth,h=this.el.offsetHeight,V=this.el.parentNode.clientWidth,ml=parseFloat(this.el.style.marginLeft)||0,[,by]=this.base(),B=innerHeight-(document.querySelector('.qbar')?.offsetHeight||0)-8,T=(document.querySelector('.qstrip')?.getBoundingClientRect().bottom||0);
-    this.x=K*w<=V?(V-K*w)/2-ml:Math.min(-ml,Math.max(V-ml-K*w,this.x));
+    const K=this.s*this.f,w=this.el.offsetWidth,h=this.el.offsetHeight,V=this.el.parentNode.clientWidth,[,by]=this.base(),B=innerHeight-(document.querySelector('.qbar')?.offsetHeight||0)-8,T=(document.querySelector('.qstrip')?.getBoundingClientRect().bottom||0);
+    this.x=Math.min(0,Math.max(V-K*w,this.x));
     const ymax=Math.max(0,T-by),ymin=Math.min(0,B-by-K*h);this.y=Math.min(ymax,Math.max(ymin,this.y));
   },
   apply(){if(!this.el)return;this.clamp();const on=this.s>1;this.el.style.transform=on||this.f!==1?`translate(${this.x}px,${this.y}px) scale(${this.s*this.f})`:'';this.el.style.touchAction=on?'none':'';this.el.classList.toggle('zoomed',on);this.btn()},
@@ -2706,7 +2713,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v73 · 12월 22일';
+const APP_VER='v74 · 12월 22일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
