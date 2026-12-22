@@ -891,7 +891,7 @@ async function syncNow(){
     const uid=uidOf();
     const rows=await rest('GET',`fx_user_data?select=data&user_id=eq.${uid}`);
     const before=JSON.stringify(S);
-    if(rows&&rows[0]&&rows[0].data)S=mergeState(S,rows[0].data);
+    if(rows&&rows[0]&&rows[0].data){S=mergeState(S,rows[0].data);try{if(CONTENT.loaded)regrade()}catch(e){}}
     LS.set('fx_state',S);
     await rest('POST','fx_user_data',{user_id:uid,data:S,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});
     SYNC.last=now();LS.set('fx_sync_last',SYNC.last);
@@ -2719,7 +2719,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v75 · 12월 22일';
+const APP_VER='v76 · 12월 22일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2833,9 +2833,14 @@ async function loadMember(){
 async function contentReload(){const m=document.getElementById('soxmsg');if(m)m.textContent='서버에서 다시 불러오는 중...';CONTENT.at='';CONTENT.errMsg='';ME.err='';SOXP=null;await loadContent();rerender()}
 function contentInfo(){const d=window.EXAM_DATA||{};return `문제 데이터 ${CONTENT.at?new Date(CONTENT.at).toLocaleString('ko-KR'):'없음'} · 문항 ${Q.length} · 행법OX ${(d.sox||[]).length}주제${CONTENT.errMsg?` · 오류: ${CONTENT.errMsg}`:''}`}
 const HIDE_EX=['B-AL2'];   // 행정법 기타 시행처편: 2025·2026 분석에서 인소군편 대비 추가 해결 0문항 → 제외
+// 정답이 고쳐지면 이미 푼 기록도 지금 정답 기준으로 다시 채점
+function regrade(){let n=0;
+  Object.entries(S.attempts||{}).forEach(([id,a])=>{const q=QI[id];if(q&&Array.isArray(a))a.forEach(x=>{const ok=answers(q).includes(+x.c);if(!!x.ok!==ok){x.ok=ok;n++}})});
+  Object.entries(S.rounds||{}).forEach(([k,L])=>{if(k.startsWith('ox:')||!Array.isArray(L))return;L.forEach(r=>{const e=Object.entries(r.a||{});if(!e.length||!r.n||e.some(([id])=>!QI[id]))return;const ok=e.filter(([id,c])=>c!=null&&answers(QI[id]).includes(+c)).length;if(ok!==r.ok){r.ok=ok;r.score=Math.round(ok*100/r.n);n++}})});
+  return n}
 function applyContent(d,at){
   if(d&&d.exams)d={...d,exams:d.exams.filter(e=>!HIDE_EX.includes(e.id))};
-  window.EXAM_DATA=d;CONTENT.loaded=true;CONTENT.at=at||'';buildData();
+  window.EXAM_DATA=d;CONTENT.loaded=true;CONTENT.at=at||'';buildData();try{if(regrade())save()}catch(e){}
   try{Object.values(S.sessions).forEach(x=>{if(!x.ids)return;const ids=x.ids.filter(id=>!HIDE_EX.some(h=>String(id).startsWith(h+'|')));if(ids.length===x.ids.length)return;if(!ids.length){dropSession(x.id);return}x.ids=ids;x.idx=Math.min(x.idx||0,ids.length-1)})}catch(e){}
 }
 // 문제 데이터 캐시: localStorage(5MB 한도)가 아니라 Cache Storage에 저장
