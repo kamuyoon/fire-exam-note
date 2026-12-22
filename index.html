@@ -25,7 +25,9 @@ html,body{margin:0;background:#ebe8e1;color:var(--ink);font-family:Pretendard,-a
 a{color:inherit;text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-#app{margin:0 auto;min-height:100vh;background:var(--bg);padding-bottom:calc(84px + env(safe-area-inset-bottom));overflow-x:hidden}
+/* 페이지(문서)는 절대 스크롤되지 않고 #app 안쪽만 스크롤 → 하단 막대·필기 도구가 밀려 올라가지 않음 */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+#app{position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 .ic{width:20px;height:20px;fill:currentColor;flex:none;vertical-align:middle}
 
 /* hero */
@@ -159,7 +161,7 @@ textarea.note:focus{border-color:#bdb6aa}
 /* quiz (한능검 스타일) */
 body.quiz-mode #tabbar{display:none}
 body.quiz-mode #app{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
-.qstrip{position:sticky;top:0;z-index:6;background:var(--bg);display:flex;gap:2px;overflow-x:auto;padding:10px 14px;border-bottom:1.5px solid var(--line);scrollbar-width:none;margin-top:-8px}
+.qstrip{position:relative;z-index:6;background:var(--bg);display:flex;gap:2px;overflow-x:auto;padding:10px 14px;border-bottom:1.5px solid var(--line);scrollbar-width:none;margin-top:-8px}
 .qstrip::-webkit-scrollbar{display:none}
 .qn{flex:none;min-width:42px;height:38px;border:0;background:none;border-radius:999px;font-size:19px;color:#333;padding:0 8px}
 .qn.ok{color:var(--green);font-weight:700}.qn.no{color:var(--red);font-weight:700}.qn.an{text-decoration:underline;text-underline-offset:4px}
@@ -388,7 +390,7 @@ body.lock-mode #app{padding-bottom:20px}
 button,.pill,.tile,.pcard,.mcard,.btn,.tab,.pl,.kw,.qn,.crow,.cnum button,.rc-btn button,#tabbar a,.fz,.grow,.qrow,.wi,.memo-i{transition:transform .14s cubic-bezier(.3,.7,.4,1),filter .14s,background-color .15s,box-shadow .15s}
 button:active:not(:disabled),.pill:active,.btn:active,.tab:active,.pl:active,.kw:active,.qn:active,.rc-btn button:active{transform:scale(.94);filter:brightness(.93)}
 .tile:active,.pcard:active,.mcard:active{transform:scale(.95);filter:brightness(.95);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.crow:active{transform:scale(.985);background:#f1eee7}
+.crow:active{background:#f1eee7}
 .cnum button:active{transform:scale(.9)}
 #tabbar a:active{transform:scale(.9)}
 .grow:active,.qrow:active,.wi:active,.memo-i:active,.fz:active{background:#f1eee7}
@@ -599,7 +601,10 @@ html,body{background:#e9e3da}
 @media (min-width:1000px){.sc-grid{grid-template-columns:repeat(7,1fr)}}
 #view>.zw.lock,#view>.zw.zoomed{animation:none!important;transition:none!important}
 .zw.wide .qwrap{padding-left:76px;padding-right:76px}.zw.wide .card{margin-left:76px;margin-right:76px}.zw:not(.wide) .card{margin-left:16px;margin-right:16px}
-.crow:disabled{pointer-events:none}
+.crow{cursor:pointer}
+body:not(.nosel) :is(.qtitle,.crow .ct,.exb,.exp,.ca,.ox-q>p,.qm-item p),body:not(.nosel) :is(.qtitle,.crow .ct,.exb,.exp,.ca,.ox-q>p,.qm-item p) *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+body .qtitle>b:first-child,body .exb summary{-webkit-user-select:none!important;user-select:none!important}
+#cpy.bar{left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom))}
 #cpy{position:fixed;z-index:120;display:flex;background:#1a1412;border-radius:12px;box-shadow:0 8px 28px rgba(26,20,18,.35);overflow:hidden}#cpy button{border:0;background:none;color:#fff;font-size:14.5px;font-weight:600;padding:12px 15px;white-space:nowrap}#cpy button+button{border-left:1px solid rgba(255,255,255,.18)}#cpy span{color:#fff;font-size:14.5px;padding:12px 15px;white-space:nowrap}
 .cpy-on{outline:2px solid var(--ember,#ff6a1a);outline-offset:3px;border-radius:6px}
 .zw{position:relative;transform-origin:0 0;will-change:auto}body:has(.zw.zoomed) #view>.hero{position:relative;z-index:8}body:has(.zw.zoomed) #view>.qstrip{z-index:9}#view:has(.zw.zoomed){overflow-x:clip}.zw.zoomed{will-change:transform}
@@ -710,6 +715,13 @@ html,body{background:#e9e3da}
 </head>
 <body>
 <div id="app"><main id="view"></main></div>
+<script>
+const DOCSCROLL=window.scrollTo.bind(window);
+(()=>{const A=document.getElementById('app');
+  window.scrollTo=(...a)=>A.scrollTo(...a);window.scrollBy=(...a)=>A.scrollBy(...a);
+  Object.defineProperty(window,'scrollY',{configurable:true,get:()=>A.scrollTop});
+})();
+</script>
 <nav id="tabbar"></nav>
 <script src="config.js"></script>
 <script>
@@ -1451,15 +1463,9 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
 /* 문제 확대(굿노트처럼): 두 손가락 벌리면 화면째 확대, 확대 중엔 한 손가락으로 끌어서 이동,
    모으면 축소(원래 크기 밑으로 안 줄고 거의 원래면 딱 맞춤). 다음 문제로 넘어가면 원래 크기 */
 window.addEventListener('resize',()=>{const f=()=>{try{if(SCR.key)SCR.fit();else ZM.lay()}catch(e){}};f();setTimeout(f,250)});
-/* 아래 막대 고정: 분할 화면·회전·키보드로 창이 바뀌면 사파리가 고정 위치를 옛날 값으로 두는 일이 있어 다시 잡음 */
-const BARFIX={t:[],
-  lay(){document.querySelectorAll('#tabbar,.qbar').forEach(b=>{b.style.position='absolute';void b.offsetHeight;b.style.position='';void b.offsetHeight})},
-  run(){this.t.forEach(clearTimeout);this.t=[60,300,800].map(ms=>setTimeout(()=>{const a=document.activeElement;if(a&&a.matches('input,textarea')||PEN.busy())return;const y=scrollY;if(y>0){scrollTo(0,y-1);scrollTo(0,y)}else{scrollTo(0,1);scrollTo(0,0)}this.lay()},ms))}
-};
-window.addEventListener('resize',()=>BARFIX.run());window.addEventListener('pageshow',()=>BARFIX.run());document.addEventListener('focusout',()=>BARFIX.run());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')BARFIX.run()});
-if(window.visualViewport)visualViewport.addEventListener('resize',()=>BARFIX.run());
-document.addEventListener('scrollend',()=>BARFIX.lay());
+/* 키보드·창 크기 변경 뒤 사파리가 문서를 밀어 둔 채로 두면 제자리로 */
+const DOCFIX=()=>[0,120,400].forEach(ms=>setTimeout(()=>{const a=document.activeElement;if(a&&a.matches('input,textarea'))return;DOCSCROLL(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0},ms));
+window.addEventListener('resize',DOCFIX);window.addEventListener('pageshow',DOCFIX);document.addEventListener('focusout',DOCFIX);
 window.addEventListener('pagehide',()=>{try{SCR.flush()}catch(e){}});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')try{SCR.flush()}catch(e){}});
 const zoomPage=()=>['quiz','wview','read'].includes(pageOf(location.hash))||location.hash==='#ox/run';
 const ZM={s:1,x:0,y:0,f:1,key:'',el:null,
@@ -1498,13 +1504,13 @@ const ZM={s:1,x:0,y:0,f:1,key:'',el:null,
   const mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2],dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
   const begin=e=>{const t=pts(e);if(!ZM.el||!ZM.el.isConnected||PEN.busy())return g=null;
     if(t.length===2){const [bx,by]=ZM.base();const m=mid(t);g={k:2,d:dist(t),s:ZM.s,cx:(m[0]-bx-ZM.x)/ZM.s,cy:(m[1]-by-ZM.y)/ZM.s,bx,by,on:0}}
-    else if(t.length===1&&ZM.s>1&&ZM.el.contains(t[0].target)){g={k:1,px:t[0].clientX,py:t[0].clientY,x:ZM.x,y:ZM.y}}
+    else if(t.length===1&&ZM.s>1&&!CPY.sel()&&ZM.el.contains(t[0].target)){g={k:1,px:t[0].clientX,py:t[0].clientY,x:ZM.x,y:ZM.y}}
     else g=null};
   document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.inkbar,.qbar,#qzb'))return;begin(e)},{passive:true});
   document.addEventListener('touchmove',e=>{if(!g)return;if(PEN.busy()){g=null;return}const t=pts(e);
     if(g.k===2&&t.length===2){const d=dist(t);if(!g.on&&Math.abs(d-g.d)<12)return;g.on=1;e.preventDefault();const m=mid(t);
       ZM.s=Math.min(4/Math.min(1,ZM.f),Math.max(1,g.s*d/g.d));ZM.x=m[0]-g.bx-g.cx*ZM.s;ZM.y=m[1]-g.by-g.cy*ZM.s;ZM.apply()}
-    else if(g.k===1&&t.length===1){e.preventDefault();ZM.x=g.x+t[0].clientX-g.px;ZM.y=g.y+t[0].clientY-g.py;ZM.apply()}},{passive:false});
+    else if(g.k===1&&t.length===1&&!CPY.sel()){e.preventDefault();ZM.x=g.x+t[0].clientX-g.px;ZM.y=g.y+t[0].clientY-g.py;ZM.apply()}},{passive:false});
   document.addEventListener('touchend',e=>{if(!g)return;const was=g;if(was.k===2&&was.on&&ZM.s<1.1){ZM.reset()}else if(was.k===2&&was.on){try{SCR.fit()}catch(x){}}
     if(e.touches.length===1&&ZM.s>1)begin(e);else g=null},{passive:true});
 })();
@@ -1680,7 +1686,7 @@ PAGES.quiz=sid=>{
   const n=nChoices(q);
   const choices=q.choiceImg||!q.choices
     ?`<div class="cnum">${Array.from({length:n},(_,i)=>`<button class="${cls(i+1)}" onclick="choose('${sid}',${i+1})">${NUM[i]}</button>`).join('')}</div><div class="cnum-ck">${Array.from({length:n},(_,i)=>ckBtn(sid,i+1,sc,gc)).join('')}</div>`
-    :q.choices.map((c,i)=>`<div class="crow-wrap"><button class="crow${cls(i+1)}" onclick="choose('${sid}',${i+1})"><span class="cmark">${reveal&&ans.includes(i+1)?ic('ok'):reveal&&+chosen===i+1?ic('no'):''}</span><span class="cn">${NUM[i]}</span><span class="ct">${fmt(c)}</span></button>${ckBtn(sid,i+1,sc,gc)}</div>`).join('');
+    :q.choices.map((c,i)=>`<div class="crow-wrap"><div role="button" class="crow${cls(i+1)}" onclick="choose('${sid}',${i+1})"><span class="cmark">${reveal&&ans.includes(i+1)?ic('ok'):reveal&&+chosen===i+1?ic('no'):''}</span><span class="cn">${NUM[i]}</span><span class="ct">${fmt(c)}</span></div>${ckBtn(sid,i+1,sc,gc)}</div>`).join('');
   const imgs=q.img?[].concat(q.img).map(x=>`<img class="qimg${q.qi?' bk':''}" data-src="${esc(x)}" alt="">`).join(''):'';
   const chap=qChapters(q)[0],sec=qSections(q)[0];
   h+=`<div class="qwrap"><div class="qhead">${timerChip(s)}<div class="qsrc">${EXAM[q.exam]?.book?`${esc(EXAM[q.exam]?.short||examName(q.exam))} · ${esc(q.lbl||'PART '+q.part)} · ${q.no}번${q.src?` · ${esc(q.src)}`:''}`:`${esc(examName(q.exam))} · ${esc(subjName(q.subject))} ${q.no}번`}${q.bp?` · 기본서 P.${q.bp}`:''}</div><div class="qtools"><button class="qt ck ${gc.q?'on':''}" onclick="addQCheck('${sid}',1)" data-lp="addQCheck('${sid}',-1)" aria-label="이 문제 체크 (꾹 누르면 빼기)" title="이 문제 체크 +1 (Ctrl+Enter) · 꾹 누르면 -1">${ic('ok')}${gc.q?`<i class="cnt">${gc.q}</i>`:''}</button><button class="qt ${QV.strike?'on':''}" onclick="QV.strike=!QV.strike;rerender()" aria-label="보기 지우개" title="보기 지우개">${ic('eraser')}</button><button class="qt" onclick="clearStrike('${sid}')" aria-label="지운 보기 되돌리기" title="지운 보기 되돌리기">${ic('undo')}</button>${live?'':`<button class="qt ${QV.hint?'on':''}" onclick="QV.hint=!QV.hint;rerender()" aria-label="힌트" title="힌트">${ic('bulb')}</button>`}</div></div>
@@ -1735,7 +1741,7 @@ function addCCheck(sid,n,d){
 }
 const toggleQCheck=sid=>addQCheck(sid,1),toggleCCheck=(sid,n)=>addCCheck(sid,n,1);
 function smoothTo(y){
-  y=Math.max(0,Math.min(y,document.scrollingElement.scrollHeight-innerHeight));const y0=scrollY;if(Math.abs(y-y0)<2)return;
+  y=Math.max(0,Math.min(y,$('#app').scrollHeight-innerHeight));const y0=scrollY;if(Math.abs(y-y0)<2)return;
   const t0=performance.now(),d=Math.min(520,180+Math.abs(y-y0)*.35);let ran=false;
   const step=t=>{ran=true;const k=Math.min(1,(t-t0)/d),e=1-Math.pow(1-k,3);window.scrollTo(0,y0+(y-y0)*e);if(k<1)requestAnimationFrame(step)};
   requestAnimationFrame(step);setTimeout(()=>{if(!ran)window.scrollTo(0,y)},d+150);
@@ -2324,7 +2330,7 @@ PAGES.wview=(i,t,k)=>{
   const n=nChoices(q);
   const choices=q.choiceImg||!q.choices
     ?`<div class="cnum">${Array.from({length:n},(_,k)=>`<button class="${cls(k+1)}" disabled>${NUM[k]}</button>`).join('')}</div>`
-    :q.choices.map((t,k)=>`<div class="crow-wrap"><button class="crow${cls(k+1)}" disabled style="opacity:1;cursor:default"><span class="cmark">${ans.includes(k+1)?ic('ok'):c===k+1?ic('no'):''}</span><span class="cn">${NUM[k]}</span><span class="ct">${fmt(t)}</span></button></div>`).join('');
+    :q.choices.map((t,k)=>`<div class="crow-wrap"><div class="crow${cls(k+1)}" style="cursor:default"><span class="cmark">${ans.includes(k+1)?ic('ok'):c===k+1?ic('no'):''}</span><span class="cn">${NUM[k]}</span><span class="ct">${fmt(t)}</span></div></div>`).join('');
   const imgs=q.img?[].concat(q.img).map(x=>`<img class="qimg${q.qi?' bk':''}" data-src="${esc(x)}" alt="">`).join(''):'';
   const hist=att(q.id).map(a=>`<span class="${a.ok?'okb':'xb'}" style="margin-right:6px">${mdK(a.t)} ${a.ok?'정답':NUM[a.c-1]||'-'}</span>`).join('');
   h+=`<div class="qwrap"><div class="qhead"><div class="qsrc">${esc(qLabel(q))}</div></div>
@@ -2552,7 +2558,7 @@ function oxResume(rk){const r=S.oxrun[rk]||LS.get(OXRK,{})[rk];if(!r)return;cons
   const items=[],ans=[];let i=0;r.ks.forEach((k,j)=>{const x=m.get(k);if(!x)return;items.push(x);ans.push(A[j]==='1'?1:A[j]==='0'?0:null);if(j<r.i)i++});if(!items.length){appAlert('이어 풀 문제가 없습니다');return}
   OXS={items,i:Math.min(i,items.length),ok:r.ok,n:r.n,tt:r.tt||0,picked:null,back,mode:r.m||'seq',rk,ans,sw:r.sw,t0:Date.now(),dt:null,full:r.f!=null?!!r.f:items.length===m.size,recT:r.rt||0};location.hash='ox/run'}
 function oxPick(a){const x=OXS.items[OXS.i];if(!x||OXS.picked!=null)return;OXS.prev=S.ox[x.k]?{...S.ox[x.k]}:null;OXS.picked=a;if(OXS.sw){OXS.dt=Math.round((Date.now()-OXS.t0)/1000);OXS.tt=(OXS.tt||0)+OXS.dt}const ok=a===x.a;OXS.n++;if(ok)OXS.ok++;(OXS.ans=OXS.ans||[])[OXS.i]=a;if(OXS.i===OXS.items.length-1)oxRecord();S.ox[x.k]={ok,t:now()};touch('o:'+x.k);save();oxSave();rerender();oxScrollNext()}
-function oxScrollNext(){setTimeout(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}),120)}
+function oxScrollNext(){setTimeout(()=>scrollTo({top:$('#app').scrollHeight,behavior:'smooth'}),120)}
 function oxRetry(){const x=OXS.items[OXS.i];if(OXS.picked==null)return;if(OXS.dt)OXS.tt=Math.max(0,(OXS.tt||0)-OXS.dt);const ok=OXS.picked===x.a;OXS.n--;if(ok)OXS.ok--;if(OXS.ans)OXS.ans[OXS.i]=null;oxUnrecord();if(OXS.prev)S.ox[x.k]=OXS.prev;else delete S.ox[x.k];touch('o:'+x.k);OXS.picked=null;OXS.prev=null;OXS.hl=null;if(OXS.sw){OXS.t0=Date.now();OXS.dt=null}save();oxSave();rerender();scrollTo({top:0,behavior:'smooth'})}
 function oxKbd(e){
   const k=e.key,done=OXS.picked!=null;
@@ -2713,7 +2719,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v74 · 12월 22일';
+const APP_VER='v75 · 12월 22일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2740,32 +2746,30 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }).catch(()=>{});
 }
 
-/* 꾹 눌러 복사: 문제 푸는 화면의 문제(글+보기 또는 문제 사진)와, 해설(글 전체 또는 해설 사진) */
-const CPY={el:null,
-  exp(e,x,y){
-    const im=[...document.querySelectorAll('#view img.xi,#view .sox-orig img')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&r.width&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
-    if(im)return{im,el:im,lb:'해설 사진 복사'};
-    const b=e.closest('.exb,.exp:not(.none),.ca');if(!b||e.closest('summary,a'))return null;
-    const one=n=>n.innerText.trim(),row=(h,t)=>[h?one(h).replace(/\s+/g,' '):'',t?one(t):''].filter(Boolean).join(' ');
-    const tx=b.matches('.exb')?[...b.children].filter(c=>!c.matches('details')).map(c=>c.matches('.ex-c')?row(c.querySelector('.ex-ch'),c.querySelector('.ex-cb')):one(c)).filter(Boolean).join('\n')
-      :b.matches('.ca')?[...b.parentNode.querySelectorAll(':scope>.ca')].map(c=>[one(c.querySelector('.ca-h')).replace(/\s+/g,' '),c.querySelector('.ca-e')?'- '+one(c.querySelector('.ca-e')):''].filter(Boolean).join('\n')).join('\n'):one(b);
-    return tx?{el:b,tx,lb:'해설 복사'}:null},
-  find(x,y){
-    const e0=document.elementFromPoint(x,y);if(!e0||!e0.closest('#view'))return null;const ex=this.exp(e0,x,y);if(ex)return ex;
-    const quiz=pageOf(location.hash)==='quiz';if(!quiz&&location.hash!=='#ox/run')return null;
-    const e=document.elementFromPoint(x,y);if(!e||!e.closest('#view'))return null;
-    if(!quiz){const p=e.closest('.ox-q')?.querySelector('p'),r=p&&p.getBoundingClientRect();return r&&y>=r.top&&y<=r.bottom?{el:p,tx:p.innerText.trim()}:null}
-    const w=e.closest('.qwrap');if(!w||e.closest('[data-lp]'))return null;
-    const im=[...w.querySelectorAll(':scope>img.qimg:not(.xi)')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
-    if(im)return{im,el:im};
-    const t=w.querySelector(':scope>.qtitle'),hit=e.closest('.qtitle,.crow-wrap');if(!t||!hit)return null;
-    const no=t.querySelector('b')?.innerText.trim()||'',q=t.innerText.trim().slice(no.length).trim();
-    return{el:hit,tx:[(no?no+'. ':'')+q,...[...w.querySelectorAll('.choices .crow')].map(r=>(r.querySelector('.cn')?.innerText||'')+' '+(r.querySelector('.ct')?.innerText.trim()||''))].join('\n')}},
+/* 복사: 글은 꾹 눌러 원하는 부분만 선택(기기 기본 선택) → 아래에 복사 막대, 사진은 꾹 누르면 사진 복사 */
+const SELQ='.qtitle,.crow,.exb,.exp,.ca,.ox-q>p,.qm-item p';
+const CPY={el:null,tx:'',
+  sel(){const g=getSelection();if(!g||g.isCollapsed||!g.rangeCount)return null;const n=g.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement),t=g.toString().trim();return t&&e&&e.closest('#view')&&e.closest(SELQ)?{t,e}:null},
+  img(x,y){return [...document.querySelectorAll('#view .qwrap>img.qimg,#view img.xi,#view .sox-orig img')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&r.width&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom})},
+  // 선택한 곳이 속한 문제 전체 / 해설 전체
+  whole(e){
+    const one=n=>n.innerText.trim(),flat=n=>one(n).replace(/\s+/g,' ');
+    const b=e.closest('.exb,.exp:not(.none),.ca');
+    if(b)return{lb:'해설 전체 복사',tx:b.matches('.exb')?[...b.children].filter(c=>!c.matches('details')).map(c=>c.matches('.ex-c')?flat(c.querySelector('.ex-ch'))+' '+one(c.querySelector('.ex-cb')):one(c)).filter(Boolean).join('\n')
+      :b.matches('.ca')?[...b.parentNode.querySelectorAll(':scope>.ca')].map(c=>flat(c.querySelector('.ca-h'))+(c.querySelector('.ca-e')?'\n- '+one(c.querySelector('.ca-e')):'')).join('\n'):one(b)};
+    const w=e.closest('.qwrap'),t=w&&w.querySelector('.qtitle');if(!t||!e.closest('.qtitle,.crow'))return null;
+    const no=t.querySelector('b')?.innerText.trim()||'',q=one(t).slice(no.length).trim();
+    return{lb:'문제 전체 복사',tx:[(no?no+'. ':'')+q,...[...w.querySelectorAll('.choices .crow')].map(r=>(r.querySelector('.cn')?.innerText||'')+' '+(r.querySelector('.ct')?.innerText.trim()||''))].join('\n')}},
+  go(p){p.then(()=>this.say('복사했습니다'),()=>this.say('이 기기에서는 복사하지 못했습니다'));},
+  bar(){const g=this.sel();if(!g){clearTimeout(this.h);this.h=setTimeout(()=>{if(!this.sel()&&document.querySelector('#cpy.bar button'))this.close()},450);return}
+    clearTimeout(this.h);this.tx=g.t;const w=this.whole(g.e);this.all=w&&w.tx;let d=document.querySelector('#cpy.bar');
+    if(!d||!d.querySelector('button')||d.dataset.l!==(w?w.lb:'')){this.close();d=document.createElement('div');d.id='cpy';d.className='bar';d.dataset.l=w?w.lb:'';d.innerHTML=`<button data-c="tx">선택 복사</button>${w?`<button data-c="all">${w.lb}</button>`:''}`;document.body.appendChild(d);
+      d.onclick=e=>{const c=e.target.closest('[data-c]');if(!c)return;const t=c.dataset.c==='all'?this.all:this.tx;this.go(this.put(t).then(()=>{getSelection().removeAllRanges()}))}}},
   open(x,y){
-    const h=this.find(x,y);if(!h)return false;this.close();this.el=h.el;h.el.classList.add('cpy-on');
-    const d=document.createElement('div');d.id='cpy';d.innerHTML=`<button>${h.lb||'문제 복사'}</button>`;
+    const im=this.img(x,y);if(!im)return false;this.close();this.el=im;im.classList.add('cpy-on');
+    const d=document.createElement('div');d.id='cpy';d.innerHTML=`<button>${im.matches('.xi')||im.closest('.sox-orig')?'해설 사진 복사':'문제 사진 복사'}</button>`;
     document.body.appendChild(d);const w=d.offsetWidth,hh=d.offsetHeight;d.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';d.style.top=(y-hh-26<8?y+26:y-hh-26)+'px';
-    d.onclick=e=>{if(!e.target.closest('button'))return;(h.im?this.putImg(h.im):this.put(h.tx)).then(()=>this.say('복사했습니다'),()=>this.say('이 기기에서는 복사하지 못했습니다'))};
+    d.onclick=e=>{if(e.target.closest('button'))this.go(this.putImg(im))};
     return true},
   say(t){const d=document.getElementById('cpy');if(!d)return;d.innerHTML=`<span>${t}</span>`;setTimeout(()=>{if(d.isConnected)this.close()},1100)},
   close(){document.getElementById('cpy')?.remove();if(this.el)this.el.classList.remove('cpy-on');this.el=null},
@@ -2776,11 +2780,13 @@ const CPY={el:null,
 (()=>{let t=null,sx=0,sy=0,t0=0,moved=false,fired=false,tap=null,dbl=null;const stop=()=>{clearTimeout(t);t=null};
   document.addEventListener('touchstart',e=>{
     const f=e.touches[0],inC=e.target.closest&&e.target.closest('#cpy');fired=false;
-    if(!inC)CPY.close();
+    if(!inC&&document.querySelector('#cpy:not(.bar)'))CPY.close();
+    // 필기 중이거나 손바닥이면 글자 선택이 켜지지 않게
+    if(!inC)document.body.classList.toggle('nosel',hasPen(e)||PEN.busy()||PEN.recent(1500)||(f.radiusX||0)>45);
     if(e.touches.length!==1||hasPen(e)||PEN.busy()){stop();dbl=null;tap=null;moved=true;return}
     sx=f.clientX;sy=f.clientY;t0=Date.now();moved=false;stop();dbl=null;
     // 연달아 두 번 누른 뒤 꾹 = 아이패드 돋보기. 기본 동작을 막고 누르기는 직접 전달
-    if(tap&&t0-tap.t<350&&Math.hypot(sx-tap.x,sy-tap.y)<40&&e.cancelable&&!e.target.closest('input,textarea,select')){e.preventDefault();dbl=e.target}
+    if(tap&&!inC&&!CPY.sel()&&t0-tap.t<350&&Math.hypot(sx-tap.x,sy-tap.y)<40&&e.cancelable&&!e.target.closest('input,textarea,select')){e.preventDefault();dbl=e.target}
     tap=null;if(inC)return;
     t=setTimeout(()=>{t=null;if(moved||PEN.recent(1500)||(f.radiusX||0)>45)return;if(CPY.open(sx,sy))fired=true},500);
   },{passive:false});
@@ -2789,13 +2795,16 @@ const CPY={el:null,
     if(moved||e.touches.length)return;const n=Date.now();if(n-t0<350)tap={t:n,x:sx,y:sy};
     if(dbl){const b=dbl.closest('button,a,summary,label,[onclick]');dbl=null;if(b&&n-t0<450)b.click()}},{passive:false});
   document.addEventListener('touchcancel',()=>{stop();fired=false;dbl=null;tap=null;moved=true},{passive:true});
-  document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){stop();CPY.close()}else if(e.pointerType==='mouse'&&!e.target.closest('#cpy'))CPY.close()},true);
-  document.addEventListener('scroll',()=>{if(document.querySelector('#cpy button'))CPY.close()},{passive:true});
-  document.addEventListener('contextmenu',e=>{if(!fired&&!t&&!e.target.closest('input,textarea'))CPY.open(e.clientX,e.clientY)});
+  document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){stop();if(e.target.closest('#cpy'))return;if(INKSV.get().tool!=='hand')document.body.classList.add('nosel');if(CPY.sel())getSelection().removeAllRanges();CPY.close()}else if(e.pointerType==='mouse'){document.body.classList.remove('nosel');if(!e.target.closest('#cpy'))CPY.close()}},true);
+  document.addEventListener('selectionchange',()=>CPY.bar());
+  // 글자를 선택해 둔 상태의 누르기는 보기 선택으로 치지 않음
+  document.addEventListener('click',e=>{if(e.target.closest('.crow')&&CPY.sel()){e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener('scroll',()=>{if(document.querySelector('#cpy:not(.bar) button'))CPY.close()},{passive:true,capture:true});
+  document.addEventListener('contextmenu',e=>{if(!fired&&!t&&!CPY.sel()&&!e.target.closest('input,textarea'))CPY.open(e.clientX,e.clientY)});
 })();
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
-document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea'))e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea')&&!CPY.sel())e.preventDefault()});
 
 /* ================= 승인제 잠금 · 비공개 콘텐츠 ================= */
 // 문제·해설·이미지는 공개 사이트에 없고, 승인된 회원만 서버에서 받아온다.
