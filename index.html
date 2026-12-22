@@ -602,7 +602,6 @@ html,body{background:#e9e3da}
 .crow:disabled{pointer-events:none}
 #cpy{position:fixed;z-index:120;display:flex;background:#1a1412;border-radius:12px;box-shadow:0 8px 28px rgba(26,20,18,.35);overflow:hidden}#cpy button{border:0;background:none;color:#fff;font-size:14.5px;font-weight:600;padding:12px 15px;white-space:nowrap}#cpy button+button{border-left:1px solid rgba(255,255,255,.18)}#cpy span{color:#fff;font-size:14.5px;padding:12px 15px;white-space:nowrap}
 .cpy-on{outline:2px solid var(--ember,#ff6a1a);outline-offset:3px;border-radius:6px}
-#cpysel{position:fixed;inset:0;z-index:121;background:rgba(26,20,18,.45);display:flex;align-items:center;justify-content:center;padding:24px}#cpysel>div{width:100%;max-width:760px;background:#fff;border-radius:18px;padding:18px}#cpysel textarea{width:100%;height:46vh;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:17px;line-height:1.65;resize:none;background:#fff}
 .zw{position:relative;transform-origin:0 0;will-change:auto}body:has(.zw.zoomed) #view>.hero{position:relative;z-index:8}body:has(.zw.zoomed) #view>.qstrip{z-index:9}#view:has(.zw.zoomed){overflow-x:clip}.zw.zoomed{will-change:transform}
 #qzb{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:70;border:0;border-radius:999px;padding:8px 14px;background:rgba(26,20,18,.86);color:#fff;font-size:13px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.2)}
 .qm-ed{margin-left:auto;border:0;background:none;color:var(--sub);font-size:12px;padding:2px 6px}.qm-ed+.qm-del{margin-left:0}.qm-edit{margin-top:6px}.qm-edit textarea{min-height:60px;background:#fff}.qm-eb{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
@@ -2698,7 +2697,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v70 · 12월 22일';
+const APP_VER='v71 · 12월 22일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
@@ -2725,36 +2724,33 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
   }).catch(()=>{});
 }
 
-/* 꾹 눌러 복사: 글은 그 문단, 사진은 사진 그대로 */
+/* 꾹 눌러 복사: 문제 푸는 화면에서 문제(글+보기 또는 문제 사진)만 */
 const CPY={el:null,
-  img(x,y){return [...document.querySelectorAll('#view img.qimg,#view .bsimg,#view .sox-b img,#view .sox-orig img')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&r.width&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom})},
   find(x,y){
-    let e=document.elementFromPoint(x,y);if(!e||!e.closest('#view')||e.closest('input,textarea,select,.inkbar,.qbar,.hero,.qstrip,.tabs,.pills,[data-lp]'))return null;
-    const im=this.img(x,y);if(im)return{im,el:im};
-    const cr=e.closest('.crow-wrap');if(cr){const c=cr.querySelector('.ct');return c?{el:c}:null}
-    if(e.closest('button,a'))return null;
-    while(e&&e.id!=='view'&&(getComputedStyle(e).display.startsWith('inline')||!e.innerText.trim()))e=e.parentElement;
-    if(!e||e.id==='view'||e.matches('.zw,.qwrap,.choices,.qhead'))return null;
-    return{el:e}},
-  all(){const w=document.querySelector('.qwrap');if(!w)return '';const t=w.querySelector('.qtitle'),c=[...w.querySelectorAll('.choices .crow')].map(r=>(r.querySelector('.cn')?.innerText||'')+' '+(r.querySelector('.ct')?.innerText||''));return t?[t.innerText.trim(),...c].join('\n'):''},
+    const quiz=pageOf(location.hash)==='quiz';if(!quiz&&location.hash!=='#ox/run')return null;
+    const e=document.elementFromPoint(x,y);if(!e||!e.closest('#view'))return null;
+    if(!quiz){const p=e.closest('.ox-q')?.querySelector('p'),r=p&&p.getBoundingClientRect();return r&&y>=r.top&&y<=r.bottom?{el:p,tx:p.innerText.trim()}:null}
+    const w=e.closest('.qwrap');if(!w||e.closest('[data-lp]'))return null;
+    const im=[...w.querySelectorAll(':scope>img.qimg:not(.xi)')].find(i=>{const r=i.getBoundingClientRect();return i.naturalWidth&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom});
+    if(im)return{im,el:im};
+    const t=w.querySelector(':scope>.qtitle'),hit=e.closest('.qtitle,.crow-wrap');if(!t||!hit)return null;
+    const no=t.querySelector('b')?.innerText.trim()||'',q=t.innerText.trim().slice(no.length).trim();
+    return{el:hit,tx:[(no?no+'. ':'')+q,...[...w.querySelectorAll('.choices .crow')].map(r=>(r.querySelector('.cn')?.innerText||'')+' '+(r.querySelector('.ct')?.innerText.trim()||''))].join('\n')}},
   open(x,y){
-    const h=this.find(x,y);if(!h)return false;this.close();this.el=h.el;h.el.classList.add('cpy-on');this.im=h.im||null;this.tx=h.im?'':h.el.innerText.trim();this.at=this.all();
-    const d=document.createElement('div');d.id='cpy';d.innerHTML=h.im?`<button data-c="img">사진 복사</button>`:`<button data-c="tx">복사</button><button data-c="sel">골라서 복사</button>${this.at?'<button data-c="all">문제 전체 복사</button>':''}`;
+    const h=this.find(x,y);if(!h)return false;this.close();this.el=h.el;h.el.classList.add('cpy-on');
+    const d=document.createElement('div');d.id='cpy';d.innerHTML='<button>문제 복사</button>';
     document.body.appendChild(d);const w=d.offsetWidth,hh=d.offsetHeight;d.style.left=Math.max(8,Math.min(innerWidth-w-8,x-w/2))+'px';d.style.top=(y-hh-26<8?y+26:y-hh-26)+'px';
-    d.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;if(c==='sel'){const t=this.tx;this.close();this.select(t);return}(c==='img'?this.putImg(this.im):this.put(c==='all'?this.at:this.tx)).then(()=>this.say('복사했습니다'),()=>this.say('이 기기에서는 복사하지 못했습니다'))};
+    d.onclick=e=>{if(!e.target.closest('button'))return;(h.im?this.putImg(h.im):this.put(h.tx)).then(()=>this.say('복사했습니다'),()=>this.say('이 기기에서는 복사하지 못했습니다'))};
     return true},
   say(t){const d=document.getElementById('cpy');if(!d)return;d.innerHTML=`<span>${t}</span>`;setTimeout(()=>{if(d.isConnected)this.close()},1100)},
   close(){document.getElementById('cpy')?.remove();if(this.el)this.el.classList.remove('cpy-on');this.el=null},
   async put(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)throw e}},
   png(im){return new Promise((ok,no)=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0);c.toBlob(b=>b?ok(b):no(new Error('png')),'image/png')})},
   async putImg(im){await navigator.clipboard.write([new ClipboardItem({'image/png':this.png(im)})])},
-  select(t){const d=document.createElement('div');d.id='cpysel';d.innerHTML=`<div><h4 style="margin:0 0 10px">필요한 부분만 선택해서 복사하세요</h4><textarea readonly></textarea><div class="sbtns" style="grid-template-columns:1fr 1fr;margin-top:12px"><button class="btn">선택한 부분 복사</button><button class="btn gray">닫기</button></div></div>`;
-    document.body.appendChild(d);const a=d.querySelector('textarea'),[b,c]=d.querySelectorAll('button');a.value=t;
-    b.onclick=()=>this.put(a.value.slice(a.selectionStart,a.selectionEnd)||t).then(()=>{b.textContent='복사했습니다';setTimeout(()=>d.remove(),700)},()=>{b.textContent='복사하지 못했습니다'});c.onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()}}
 };
 (()=>{let t=null,sx=0,sy=0,t0=0,moved=false,fired=false,tap=null,dbl=null;const stop=()=>{clearTimeout(t);t=null};
   document.addEventListener('touchstart',e=>{
-    const f=e.touches[0],inC=e.target.closest&&e.target.closest('#cpy,#cpysel');fired=false;
+    const f=e.touches[0],inC=e.target.closest&&e.target.closest('#cpy');fired=false;
     if(!inC)CPY.close();
     if(e.touches.length!==1||hasPen(e)||PEN.busy()){stop();dbl=null;tap=null;moved=true;return}
     sx=f.clientX;sy=f.clientY;t0=Date.now();moved=false;stop();dbl=null;
@@ -2769,7 +2765,7 @@ const CPY={el:null,
     if(dbl){const b=dbl.closest('button,a,summary,label,[onclick]');dbl=null;if(b&&n-t0<450)b.click()}},{passive:false});
   document.addEventListener('touchcancel',()=>{stop();fired=false;dbl=null;tap=null;moved=true},{passive:true});
   document.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'){stop();CPY.close()}else if(e.pointerType==='mouse'&&!e.target.closest('#cpy'))CPY.close()},true);
-  document.addEventListener('scroll',()=>{if(document.querySelector('#cpy [data-c]'))CPY.close()},{passive:true});
+  document.addEventListener('scroll',()=>{if(document.querySelector('#cpy button'))CPY.close()},{passive:true});
   document.addEventListener('contextmenu',e=>{if(!fired&&!t&&!e.target.closest('input,textarea'))CPY.open(e.clientX,e.clientY)});
 })();
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
