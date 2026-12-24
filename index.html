@@ -1331,7 +1331,7 @@ function inkBar(obj='INK',id='inkbar'){
     <span class="ib-sep"></span>
     <button class="ib" onclick="${obj}.undo()" title="되돌리기" aria-label="되돌리기">${ISV.undo}</button>
     <button class="ib" onclick="${obj}.redo()" title="다시 실행" aria-label="다시 실행">${ISV.redo}</button>
-    <button class="ib" onclick="${obj}.clearAll()" title="${obj==='INK'?'이 쪽':'이 문제'} 필기 모두 지우기" aria-label="모두 지우기">${ISV.clear}</button>
+    <button class="ib" onclick="${obj}.clearAll()" title="${obj==='INK'?'이 쪽 필기 모두':'필기'} 지우기" aria-label="필기 지우기">${ISV.clear}</button>
   </div>`;
 }
 function inkRefreshBar(){[['inkbar','INK'],['scrbar','SCR']].forEach(([id,o])=>{const b=document.getElementById(id);if(!b)return;const t=document.createElement('div');t.innerHTML=inkBar(o,id);b.replaceWith(t.firstElementChild);bindInkBar(id)})}
@@ -1450,7 +1450,13 @@ const SCR={key:'',strokes:[],undoS:[],redoS:[],cur:null,cv:null,ctx:null,W:0,bou
   persist(){if(!this.key)return;this.dirty=1;clearTimeout(this.pt_);const f=()=>{if(PEN.busy()||PEN.recent(1500))this.pt_=setTimeout(f,800);else this.flush()};this.pt_=setTimeout(f,600)},
   flush(){clearTimeout(this.pt_);if(!this.dirty||!this.key)return;this.dirty=0;S.ink=S.ink||{};const r=v=>Math.round(v*10)/10;
     if(this.strokes.length)S.ink[this.key]={w:this.W,...(this.i760?{}:{v:2}),s:this.strokes.map(x=>[x[0],x[1],x[2].map((v,i)=>i%3===2?v:r(v)),x[3]])};else delete S.ink[this.key];touch('i:'+this.key);save()},
-  clearAll(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw();this.persist()},
+  // 휴지통: 이 문제만 / 이 풀이 전체 / 모든 문제
+  async clearAll(){this.flush();const m=location.hash.match(/^#quiz\/([^/]+)/),ss=m&&S.sessions[m[1]],has=this.strokes.length,all=inkKeys(),here=ss?ss.ids.filter(i=>S.ink['sc:'+i]):[];
+    if(!all.length&&!has)return;if(has&&all.length<=1){this.clearOne();return}
+    const c=[];if(has)c.push(['one','이 문제만 지우기']);if(here.length&&here.length<all.length&&!(has&&here.length===1))c.push(['here',`이 풀이 전체 지우기 (${here.length}문제)`,'danger']);c.push(['all',`모든 문제 필기 지우기 (${all.length}문제)`,'danger']);
+    const v=await appChoice('여러 문제를 한 번에 지우면 되돌릴 수 없습니다.',{title:'필기 지우기',choices:c});
+    if(v==='one')this.clearOne();else if(v==='here')recDelInk(here,true);else if(v==='all')recDelInk(null,true)},
+  clearOne(){if(!this.strokes.length)return;this.undoS.push({t:'clr',prev:this.strokes});this.redoS=[];this.strokes=[];this.redraw();this.persist()},
   bindOnce(v){
     if(this.bound)return;this.bound=true;
     const live=()=>this.cv&&this.cv.isConnected&&INKSV.get().tool!=='hand';
@@ -2311,8 +2317,8 @@ async function recDelKey(k){
   save();rerender()}
 async function recDelAllRounds(){if(!await appConfirm('회차별·랜덤·OX의 지난 기록을 전부 지웁니다.\n문제별 풀이 기록과 오답노트는 남습니다.',{title:'지난 기록 전부 초기화',ok:'전부 초기화',danger:true}))return;
   Object.keys(S.rounds).forEach(k=>{delete S.rounds[k];S.resetAt['rd:'+k]=now()});save();rerender()}
-async function recDelInk(ids){const ks=ids?ids.map(i=>'sc:'+i).filter(k=>S.ink[k]):inkKeys();if(!ks.length)return;
-  if(!await appConfirm(`필기가 있는 문제 ${ks.length}개의 필기를 지웁니다.\n되돌릴 수 없습니다.`,{title:'필기 지우기',ok:'지우기',danger:true}))return;
+async function recDelInk(ids,yes){const ks=ids?ids.map(i=>'sc:'+i).filter(k=>S.ink[k]):inkKeys();if(!ks.length)return;
+  if(!yes&&!await appConfirm(`필기가 있는 문제 ${ks.length}개의 필기를 지웁니다.\n되돌릴 수 없습니다.`,{title:'필기 지우기',ok:'지우기',danger:true}))return;
   ks.forEach(k=>{delete S.ink[k];touch('i:'+k)});if(ks.includes(SCR.key)){SCR.strokes=[];SCR.undoS=[];SCR.redoS=[];SCR.dirty=0}save();rerender()}
 async function resDelRound(sid){const s=S.sessions[sid],k=s&&roundKey(s);if(!k||!s.rt)return;if(!await appConfirm('이 풀이 기록을 지웁니다.\n되돌릴 수 없습니다.',{title:'기록 삭제',ok:'삭제',danger:true}))return;delRound(k,s.rt);s.rt=0;s.rv=1;save();backTo(s.from||'#solve')}
 function resultExtra(sid){const s=S.sessions[sid];if(!s||!s.done)return '';
@@ -2786,7 +2792,7 @@ function resultAreas(sid){const s=S.sessions[sid];if(!s)return '';
   PAGES.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return hero(topBar(s.short||s.title,{backHref:'#solve'}),'slim')+`<div class="card qpause"><h3>일시정지</h3><p>${s.lim?`남은 시간 ${fmtT(s.lim-(s.el||0))}`:`지금까지 ${fmtT(s.el)}`} · ${answered(s)}/${s.ids.length} 풀이<br>문제는 가려져 있고 시간은 멈춰 있습니다</p><button class="btn full" onclick="togglePause('${sid}')">계속 풀기</button><button class="btn full" style="margin-top:8px;background:#efe9e1;color:#3b322c" onclick="location.hash='solve'">나중에 이어풀기</button></div>`;return _q(sid,...a)};
   AFTER.quiz=(sid,...a)=>{const s=S.sessions[sid];if(s&&s.pause&&!s.done)return;return _a(sid,...a)}}
 {const _s=PAGES.settings;PAGES.settings=(...a)=>{const h=_s(...a),c=`<a class="card inst" href="#records" style="display:block"><div class="inst-row"><div><b>기록 관리</b><small>풀던 것 이어풀기·삭제, 지난 기록 하나씩/전체 초기화, 필기 지우기</small></div><span class="pill">열기</span></div></a>`,i=h.indexOf('<div class="card');return i<0?h+c:h.slice(0,i)+c+h.slice(i)}}
-const APP_VER='v78 · 12월 24일';
+const APP_VER='v79 · 12월 24일';
 /* 최신 버전 확인: 서버 version.json과 다르면 캐시 비우고 새로 불러옴(한 번만) */
 async function verCheck(){
   try{
